@@ -1,0 +1,107 @@
+import CopyPadCore
+import SwiftUI
+
+/// The main window: sidebar on the left, the selected page on the right.
+struct ContentView: View {
+    let store: NotesStore
+
+    /// The open page. Kept across renames, so typing a title that renames
+    /// the file does not reset the view or lose the cursor.
+    @State private var editor: PageEditor?
+    /// The open page was just created: focus its title field.
+    @State private var isNewPage = false
+    @State private var mode: PageMode = .view
+    @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
+
+    /// Height of the header strips; matches the window's toolbar area, so the
+    /// window buttons and the sidebar button sit centred in the sidebar's strip.
+    static let headerHeight: CGFloat = 52
+
+    var body: some View {
+        HStack(spacing: 0) {
+            SidebarView(store: store, selection: editor?.fileName,
+                        collapsed: sidebarCollapsed,
+                        onSelect: open, onNewPage: createPage)
+            Divider()
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .ignoresSafeArea(.container, edges: .top) // draw up to the top edge
+        .frame(minWidth: 700, minHeight: 450)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { sidebarCollapsed.toggle() }
+                } label: {
+                    Label(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar",
+                          systemImage: "sidebar.left")
+                        .labelStyle(.iconOnly)
+                }
+                .help(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
+                .keyboardShortcut("s", modifiers: [.command, .control])
+            }
+        }
+        .onAppear {
+            if editor == nil, let first = store.pages.first { open(first.fileName) }
+        }
+        .onChange(of: store.pages) {
+            // The open file was deleted or renamed by another app.
+            if let editor, !store.pages.contains(where: { $0.fileName == editor.fileName }) {
+                self.editor = nil
+                if let first = store.pages.first { open(first.fileName) }
+            }
+        }
+        // Autosave also runs when switching mode (SPEC 4.4).
+        .onChange(of: mode) { editor?.save() }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let editor {
+            PageView(store: store, editor: editor, mode: $mode,
+                     headerInset: headerInset, focusTitle: isNewPage)
+                .id(ObjectIdentifier(editor)) // fresh view state for every page
+        } else {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("CopyPad").font(.headline)
+                    Spacer()
+                }
+                .padding(.leading, 16 + headerInset)
+                .frame(height: Self.headerHeight)
+                Divider()
+                ContentUnavailableView {
+                    Label("No page selected", systemImage: "doc.text")
+                } actions: {
+                    Button("New Page", systemImage: "plus", action: createPage)
+                        .controlSize(.extraLarge)
+                }
+                .frame(maxHeight: .infinity) // keeps the header at the top
+            }
+        }
+    }
+
+    /// When the sidebar is collapsed, the sidebar button no longer fits next
+    /// to the window buttons and sits at the start of the page header, so the
+    /// header content moves right to make room for it.
+    private var headerInset: CGFloat { sidebarCollapsed ? 48 : 0 }
+
+    /// Pages always open in View mode (SPEC 4.2). Unsaved edits of the
+    /// previous page are written first (SPEC 4.4).
+    private func open(_ fileName: String) {
+        guard fileName != editor?.fileName else { return }
+        editor?.save()
+        editor = try? PageEditor(store: store, fileName: fileName)
+        isNewPage = false
+        mode = .view
+    }
+
+    /// A new page opens in Edit mode with the cursor in the title (SPEC 4.1).
+    private func createPage() {
+        editor?.save()
+        guard let name = try? store.createPage() else { return }
+        editor = try? PageEditor(store: store, fileName: name)
+        isNewPage = true
+        mode = .edit
+    }
+}

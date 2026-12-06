@@ -1,0 +1,69 @@
+name: CopyPad
+
+options:
+  bundleIdPrefix: local.copypad
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Local install only: ad-hoc signing (SPEC section 5).
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+
+targets:
+  CopyPad:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/CopyPad
+    dependencies:
+      - target: CopyPadCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.copypad.CopyPad
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: CopyPad
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        # No App Sandbox and no notarization (SPEC section 5).
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+
+  # UI-free logic (file format, parsing). Keeping it in its own module means
+  # it cannot import SwiftUI by accident and is tested without the app.
+  CopyPadCore:
+    type: framework
+    platform: macOS
+    sources:
+      - Sources/CopyPadCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.copypad.CopyPadCore
+        GENERATE_INFOPLIST_FILE: YES
+
+  CopyPadCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/CopyPadCoreTests
+    dependencies:
+      - target: CopyPadCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  CopyPad:
+    build:
+      targets:
+        CopyPad: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - CopyPadCoreTests

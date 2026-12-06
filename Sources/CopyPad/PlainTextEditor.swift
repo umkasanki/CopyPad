@@ -1,0 +1,66 @@
+import AppKit
+import SwiftUI
+
+/// A plain monospaced text editor. It wraps AppKit's `NSTextView` because
+/// SwiftUI's `TextEditor` cannot turn off smart quotes and dashes, which
+/// would break commands: `"` must stay `"` and `--` must stay `--` (SPEC 4.4).
+struct PlainTextEditor: NSViewRepresentable {
+    @Binding var text: String
+    var fontSize: CGFloat = 14
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSTextView.scrollableTextView()
+        let textView = scrollView.documentView as! NSTextView
+
+        // Plain text only, nothing changed behind the user's back.
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isContinuousSpellCheckingEnabled = false
+        textView.isGrammarCheckingEnabled = false
+        textView.isAutomaticLinkDetectionEnabled = false
+        textView.isAutomaticDataDetectionEnabled = false
+        textView.isAutomaticTextCompletionEnabled = false
+
+        textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        textView.textContainerInset = NSSize(width: 12, height: 12)
+        textView.drawsBackground = false
+        scrollView.drawsBackground = false
+
+        textView.string = text
+        textView.delegate = context.coordinator
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        let textView = scrollView.documentView as! NSTextView
+        // Only replace the text when it really changed elsewhere (a file
+        // reloaded from disk); otherwise typing would reset the cursor.
+        if textView.string != text {
+            textView.string = text
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text)
+    }
+
+    /// Passes every edit in the text view back to the SwiftUI binding.
+    @MainActor
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        private let text: Binding<String>
+
+        init(text: Binding<String>) {
+            self.text = text
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            text.wrappedValue = textView.string
+        }
+    }
+}

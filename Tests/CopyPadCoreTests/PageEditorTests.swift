@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+@testable import CopyPadCore
+
+@MainActor
+struct PageEditorTests {
+    let folder: URL
+    let store: NotesStore
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory
+            .appending(path: "CopyPadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        store = try NotesStore(folder: folder, watch: false)
+    }
+
+    private func write(_ text: String, _ name: String) throws {
+        try text.write(to: folder.appending(path: name), atomically: true, encoding: .utf8)
+    }
+
+    private func contents(_ name: String) throws -> String {
+        try String(contentsOf: folder.appending(path: name), encoding: .utf8)
+    }
+
+    private func editor(_ name: String) throws -> PageEditor {
+        try PageEditor(store: store, fileName: name, autosaveDelay: .milliseconds(50))
+    }
+
+    @Test func autosavesShortlyAfterTyping() async throws {
+        try write("old\n", "notes.md")
+        let editor = try editor("notes.md")
+        editor.body = "new\n"
+        #expect(try contents("notes.md") == "old\n") // not while typing
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try contents("notes.md") == "new\n")
+        #expect(!editor.isDirty)
+    }
+
+    @Test func newTitleRenamesFileAndReportsIt() throws {
+        let editor = try editor(try store.createPage())
+        var renamed: String?
+        editor.onRename = { renamed = $0 }
+        editor.title = "Docker"
+        editor.body = "docker ps\n"
+        editor.save()
+        #expect(editor.fileName == "docker.md")
+        #expect(renamed == "docker.md")
+        #expect(try contents("docker.md") == "---\ntitle: Docker\n---\n\ndocker ps\n")
+    }
+
+    @Test func displayTitleFallsBackToHeadingThenFileName() throws {
+        try write("# Git basics\n", "git.md")
+        let editor = try editor("git.md")
+        #expect(editor.title.isEmpty)
+        #expect(editor.displayTitle == "Git basics")
+        editor.body = "no heading\n"
+        #expect(editor.displayTitle == "git.md")
+    }
+
+    @Test func clearingTitleRemovesItButKeepsFileName() throws {
+        try write("---\ntitle: Docker\n---\n\nbody\n", "docker.md")
+        let editor = try editor("docker.md")
+        editor.title = ""
+        editor.save()
+        #expect(editor.fileName == "docker.md")
+        #expect(try contents("docker.md") == "body\n")
+    }
+
+    @Test func ownSaveIsNotAnExternalChange() throws {
+        try write("a\n", "notes.md")
+        let editor = try editor("notes.md")
+        editor.body = "b\n"
+        editor.save()
+        editor.diskDidChange()
+        #expect(!editor.hasExternalChange)
+        #expect(editor.body == "b\n")
+    }
+
+    @Test func outsideChangeLoadsWhenThereAreNoEdits() throws {
+        try write("a\n", "notes.md")
+        let editor = try editor("notes.md")
+        try write("changed elsewhere\n", "notes.md")
+        editor.diskDidChange()
+        #expect(!editor.hasExternalChange)
+        #expect(editor.body == "changed elsewhere\n")
+        #expect(!editor.isDirty)
+    }
+
+    @Test func outsideChangeWithEditsRaisesConflictAndPausesAutosave() async throws {
+        try write("a\n", "notes.md")
+        let editor = try editor("notes.md")
+        editor.body = "mine\n"
+        try write("theirs\n", "notes.md")
+        editor.diskDidChange()
+        #expect(editor.hasExternalChange)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try contents("notes.md") == "theirs\n") // nothing overwritten
+    }
+
+    @Test func keepMineWritesEditsOverDisk() throws {
+        try write("a\n", "notes.md")
+        let editor = try editor("notes.md")
+        editor.body = "mine\n"
+        try write("theirs\n", "notes.md")
+        editor.diskDidChange()
+        editor.keepMine()
+        #expect(!editor.hasExternalChange)
+        #expect(try contents("notes.md") == "mine\n")
+    }
+
+    @Test func useDiskVersionDropsEdits() throws {
+        try write("a\n", "notes.md")
+        let editor = try editor("notes.md")
+        editor.body = "mine\n"
+        try write("theirs\n", "notes.md")
+        editor.diskDidChange()
+        editor.useDiskVersion()
+        #expect(!editor.hasExternalChange)
+        #expect(editor.body == "theirs\n")
+        #expect(try contents("notes.md") == "theirs\n")
+    }
+}
