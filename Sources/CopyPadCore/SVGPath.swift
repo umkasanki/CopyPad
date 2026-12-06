@@ -53,6 +53,9 @@ public enum SVGPath {
             case UInt8(ascii: "z"):
                 elements.append(.close)
                 current = subpathStart
+                // `z` takes no numbers: any that follow are an error, not a
+                // repeat (repeating it would read nothing and loop forever).
+                command = 0
             case UInt8(ascii: "m"):
                 guard let x = scanner.number(), let y = scanner.number() else { return (elements, false) }
                 current = point(x, y)

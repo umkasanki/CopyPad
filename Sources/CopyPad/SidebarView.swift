@@ -90,7 +90,15 @@ struct SidebarView: View {
             TextField("Search", text: $searchText)
                 .textFieldStyle(.plain)
                 .focused(searchFocused)
-                .onSubmit(onSubmitSearch)
+                .onSubmit {
+                    // If the field handled ⌘Return itself, it still arrives
+                    // here: tell it apart by the key's modifiers.
+                    if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
+                        onOpenFirstResult()
+                    } else {
+                        onSubmitSearch()
+                    }
+                }
                 .onKeyPress(.return, phases: .down) { press in
                     guard press.modifiers.contains(.command) else { return .ignored }
                     onOpenFirstResult()

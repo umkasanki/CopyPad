@@ -9,6 +9,8 @@ struct IconPickerView: View {
     let onPick: (String) -> Void
 
     @State private var query = ""
+    /// Search results, worked out when the query changes, not on every render.
+    @State private var results: [SimpleIcon] = []
     @FocusState private var searchFocused: Bool
 
     private let library = IconLibrary.bundled
@@ -30,7 +32,6 @@ struct IconPickerView: View {
                 .disabled(selected.isEmpty)
                 .help("Use the icon matched from the title or file name")
             }
-            let results = library.search(query)
             if results.isEmpty {
                 Text("No icons found")
                     .foregroundStyle(.secondary)
@@ -47,7 +48,11 @@ struct IconPickerView: View {
         }
         .padding(16)
         .frame(width: 560, height: 520)
-        .onAppear { searchFocused = true }
+        .onAppear {
+            results = library.search(query)
+            searchFocused = true
+        }
+        .onChange(of: query) { results = library.search(query) }
     }
 
     private func cell(_ icon: SimpleIcon) -> some View {

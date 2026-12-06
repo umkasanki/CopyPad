@@ -73,7 +73,9 @@ struct PageHeaderView: View {
         .popover(isPresented: $pickerShown, arrowEdge: .bottom) {
             IconPickerView(selected: editor.icon) { slug in
                 editor.icon = slug
-                editor.save() // the sidebar shows the new icon right away
+                // Saved now so the sidebar shows it at once; a failed save
+                // (a conflict, a write error) beeps, its bar tells why.
+                if !editor.save() { NSSound.beep() }
                 pickerShown = false
             }
         }

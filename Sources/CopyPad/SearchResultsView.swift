@@ -17,14 +17,16 @@ struct SearchResultsView: View {
     let onClear: () -> Void
 
     @State private var index = SearchIndex(pages: [])
-    /// The row that was just copied: page file name and row number.
+    /// The row that was just copied: page file name and command.
     @State private var copied: RowID?
     /// Tells a newer copy from an older one (as in `ViewModeView`).
     @State private var copyCount = 0
 
+    /// Named by the command, not its position, so the mark stays on the
+    /// copied command when the results change under it.
     private struct RowID: Hashable {
         let fileName: String
-        let row: Int
+        let command: String
     }
 
     var body: some View {
@@ -50,11 +52,11 @@ struct SearchResultsView: View {
         }
         .background(.background) // hides the page below
         .onAppear(perform: rebuild)
+        // Every change on disk, the page list included, bumps the revision.
         .onChange(of: store.diskRevision) { rebuild() }
-        .onChange(of: store.pages) { rebuild() }
         .onChange(of: copyFirstRequest) {
             if let group = groups.first, let command = group.commands.first {
-                copy(command, as: RowID(fileName: group.id, row: 0))
+                copy(command, as: RowID(fileName: group.id, command: command.text))
             }
         }
         .onChange(of: openFirstRequest) {
@@ -102,8 +104,8 @@ struct SearchResultsView: View {
                 .help("Open \(group.page.title)")
             }
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(group.commands.enumerated()), id: \.offset) { row, command in
-                    let id = RowID(fileName: group.id, row: row)
+                ForEach(Array(group.commands.enumerated()), id: \.offset) { _, command in
+                    let id = RowID(fileName: group.id, command: command.text)
                     CommandRowView(command: command, copied: copied == id) {
                         copy(command, as: id)
                     }

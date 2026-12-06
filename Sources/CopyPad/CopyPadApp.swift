@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The page on screen; set by `PageView`.
     @MainActor static weak var openEditor: PageEditor?
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Read the 4.7 MB icon data off the main thread, so the first
+        // sidebar render does not wait for it.
+        Task.detached(priority: .userInitiated) { _ = IconLibrary.bundled }
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let editor = Self.openEditor, !editor.save() else { return .terminateNow }
         let alert = NSAlert()

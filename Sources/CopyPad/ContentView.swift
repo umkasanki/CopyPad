@@ -37,6 +37,9 @@ struct ContentView: View {
             Divider()
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The page under the results takes no clicks or shortcuts
+                // (⌘E would switch its mode unseen).
+                .disabled(isSearching)
                 .overlay {
                     if isSearching {
                         SearchResultsView(store: store, query: searchText,
@@ -88,8 +91,15 @@ struct ContentView: View {
         }
         // Autosave also runs when switching mode (SPEC 4.4).
         .onChange(of: mode) { editor?.save() }
-        // The results cover the page: write its edits first.
-        .onChange(of: isSearching) { if isSearching { editor?.save() } }
+        // The results cover the page: write its edits first. If they cannot
+        // be written (a conflict or a failed save), keep the page and its
+        // bar in sight instead of hiding them.
+        .onChange(of: isSearching) {
+            if isSearching, editor?.save() == false {
+                NSSound.beep()
+                searchText = ""
+            }
+        }
     }
 
     private var isSearching: Bool {

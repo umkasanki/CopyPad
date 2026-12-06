@@ -77,5 +77,9 @@ struct SVGPathTests {
         #expect(!SVGPath.read("M0 0L1 1X5 5").complete)
         #expect(SVGPath.read("M0 0L1 1").complete)
         #expect(SVGPath.parse("") == [])
+        // Numbers after `z` stop the parser instead of looping forever.
+        let afterClose = SVGPath.read("M0 0z1 1")
+        #expect(afterClose.elements == [.move(p(0, 0)), .close])
+        #expect(!afterClose.complete)
     }
 }
