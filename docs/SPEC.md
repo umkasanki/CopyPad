@@ -122,10 +122,12 @@ code block are shown as comment-only rows and are not copyable.
   the indentation of continuation lines are kept; only leading and trailing
   whitespace of the whole command is trimmed. A line with a comment after the
   ` \` does not end with ` \`, so it ends the command.
-- Every code block has a small **"Copy block"** button in its top-right corner
-  that copies all commands of the block, one per line (multi-line commands
-  keep their line breaks). Trailing comments, comment-only lines and empty
-  lines are left out. The button is always visible, not hover-only.
+- Every code block has a borderless copy icon in its top-right corner, level
+  with the first row, that copies all commands of the block, one per line
+  (multi-line commands keep their line breaks). Trailing comments,
+  comment-only lines and empty lines are left out. The icon is always
+  visible, not hover-only. A block of a single command is shown as just that
+  row, with the copy icon at its right end.
 
 ## 4. User interface
 
@@ -137,8 +139,8 @@ Single window, no menu bar extra in v1.
 │───────────────│─────────────────────────────────────────────│
 │ 🔍 Search     │  # Start a project                          │
 │ 🐳 Docker     │                                             │
-│ ⎇  Git        │  ┌─────────────────────────────── Copy block┐│
-│ Ⓢ  scrcpy.md  │  │ ddev start                               ││
+│ ⎇  Git        │  ┌──────────────────────────────────────────┐│
+│ Ⓢ  scrcpy.md  │  │ ddev start                            ⧉  ││
 │ ...           │  │ ddev snapshot restore --latest  restore… ││
 │               │  └──────────────────────────────────────────┘│
 │ [+ New page]  │                                             │
@@ -208,8 +210,9 @@ header starts after them.
 ### 4.3 View mode
 
 - Command rows: monospace, full-width click target, hover highlight.
-- Click → copy → the row flashes green and a small "Copied" label appears for
-  about one second. Optional subtle sound (off by default).
+- Click → copy → the row turns one step lighter and a small "Copied" label
+  appears at its right end for about one second, without changing the row's
+  size. Optional subtle sound (off by default).
 - Comments dimmed and right of the command; truncated with a tooltip if long.
 - Text size follows a setting (default 14 pt), adjustable with ⌘+ / ⌘−.
 

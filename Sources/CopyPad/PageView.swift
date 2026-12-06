@@ -40,15 +40,7 @@ struct PageView: View {
         case .edit:
             PlainTextEditor(text: $editor.body)
         case .view:
-            // Temporary until Milestone 3 (rendering and click to copy).
-            ScrollView {
-                Text(editor.body)
-                    .font(.system(size: 14, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, ContentView.pagePadding)
-                    .padding(.vertical, 16)
-            }
+            ViewModeView(text: editor.body)
         }
     }
 }
