@@ -49,10 +49,16 @@ struct ContentView: View {
         }
         .onChange(of: store.pages) {
             // The open file was deleted or renamed by another app.
-            if let editor, !store.pages.contains(where: { $0.fileName == editor.fileName }) {
-                self.editor = nil
-                if let first = store.pages.first { open(first.fileName) }
+            guard let editor,
+                  !store.pages.contains(where: { $0.fileName == editor.fileName }) else { return }
+            if editor.isDirty {
+                // Unsaved edits: keep the page and write them back under its
+                // name rather than lose them.
+                editor.save()
+                return
             }
+            self.editor = nil
+            if let first = store.pages.first { open(first.fileName) }
         }
         // Autosave also runs when switching mode (SPEC 4.4).
         .onChange(of: mode) { editor?.save() }
@@ -92,8 +98,7 @@ struct ContentView: View {
     /// Pages always open in View mode (SPEC 4.2). Unsaved edits of the
     /// previous page are written first (SPEC 4.4).
     private func open(_ fileName: String) {
-        guard fileName != editor?.fileName else { return }
-        editor?.save()
+        guard fileName != editor?.fileName, savePreviousPage() else { return }
         editor = try? PageEditor(store: store, fileName: fileName)
         isNewPage = false
         mode = .view
@@ -101,10 +106,18 @@ struct ContentView: View {
 
     /// A new page opens in Edit mode with the cursor in the title (SPEC 4.1).
     private func createPage() {
-        editor?.save()
-        guard let name = try? store.createPage() else { return }
+        guard savePreviousPage(), let name = try? store.createPage() else { return }
         editor = try? PageEditor(store: store, fileName: name)
         isNewPage = true
         mode = .edit
+    }
+
+    /// Saves the open page before another one replaces it. When its edits
+    /// cannot be written (a conflict or a failed save), the page stays open
+    /// with its conflict or error bar, and the click only beeps.
+    private func savePreviousPage() -> Bool {
+        guard let editor, !editor.save() else { return true }
+        NSSound.beep()
+        return false
     }
 }

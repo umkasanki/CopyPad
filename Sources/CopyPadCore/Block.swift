@@ -1,7 +1,7 @@
 /// One part of a page body, as View mode shows it (SPEC 3.1).
 public enum Block: Equatable, Sendable {
-    /// A `#`, `##` or `###` heading. Not copyable.
-    case heading(level: Int, text: String)
+    /// A `#`, `##` or `###` heading. Not copyable, inline code included.
+    case heading(level: Int, text: [Inline])
     /// Consecutive lines of plain text. Kept line by line, so lists and
     /// indented text keep their shape.
     case paragraph(lines: [[Inline]])

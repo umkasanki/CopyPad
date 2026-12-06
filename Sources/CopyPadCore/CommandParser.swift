@@ -47,6 +47,7 @@ public enum CommandParser {
     // MARK: - Headings
 
     /// `# Title`, `## Title` or `### Title`; a closing `##` is dropped.
+    /// Inline `code` in a heading is shown as code but is not copyable.
     static func heading(_ line: String) -> Block? {
         let level = line.prefix(while: { $0 == "#" }).count
         guard (1...3).contains(level) else { return nil }
@@ -58,7 +59,7 @@ public enum CommandParser {
         if withoutClosing.first.map({ $0 == " " || $0 == "\t" }) ?? true {
             text = String(withoutClosing.reversed()).trimmingCharacters(in: .whitespaces)
         }
-        return .heading(level: level, text: text)
+        return .heading(level: level, text: inlines(text))
     }
 
     // MARK: - Code blocks
@@ -128,9 +129,10 @@ public enum CommandParser {
         var index = 0
         while index < chars.count {
             let char = chars[index]
-            if char == "'" || char == "\"" {
-                // Skip to the closing quote; an unpaired quote is ordinary text.
-                if let close = chars[(index + 1)...].firstIndex(of: char) {
+            if char == "'" || char == "\"", index == 0 || chars[index - 1] != "\\" {
+                // Skip to the closing quote; an unpaired or escaped (\") quote
+                // is ordinary text.
+                if let close = closingQuote(chars, from: index + 1, quote: char) {
                     index = close + 1
                     continue
                 }
@@ -150,6 +152,21 @@ public enum CommandParser {
             index += 1
         }
         return (line, nil)
+    }
+
+    /// The closing quote. Inside double quotes `\"` does not close them, as
+    /// in the shell; single quotes have no escapes.
+    static func closingQuote(_ chars: [Character], from start: Int, quote: Character) -> Int? {
+        var index = start
+        while index < chars.count {
+            if quote == "\"", chars[index] == "\\" {
+                index += 2
+                continue
+            }
+            if chars[index] == quote { return index }
+            index += 1
+        }
+        return nil
     }
 
     /// The line ends with ` \`: the command goes on to the next line.

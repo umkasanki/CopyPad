@@ -62,9 +62,13 @@ public final class PageEditor {
 
     /// Writes pending edits right away. Called on autosave, when switching
     /// page or mode and when the app quits. Does nothing during a conflict.
-    public func save() {
+    /// Returns false when edits are left unsaved (a conflict or a failed
+    /// write), so the caller can keep the page open instead of losing them.
+    @discardableResult
+    public func save() -> Bool {
         autosaveTask?.cancel()
-        guard !hasExternalChange, isDirty else { return }
+        guard isDirty else { return true }
+        guard !hasExternalChange else { return false }
         let newDocument = edited
         do {
             let newName = try store.save(newDocument, as: fileName)
@@ -75,8 +79,10 @@ public final class PageEditor {
                 fileName = newName
                 onRename?(newName)
             }
+            return true
         } catch {
             lastError = error.localizedDescription
+            return false
         }
     }
 

@@ -27,10 +27,10 @@ struct PageView: View {
             content
         }
         .onChange(of: store.diskRevision) { editor.diskDidChange() }
-        // Save what was typed before the app quits (SPEC 8: no data loss).
-        .onReceive(NotificationCenter.default.publisher(
-            for: NSApplication.willTerminateNotification)) { _ in
-            editor.save()
+        // Lets the app save this page, or ask, before it quits (SPEC 8).
+        .onAppear { AppDelegate.openEditor = editor }
+        .onDisappear {
+            if AppDelegate.openEditor === editor { AppDelegate.openEditor = nil }
         }
     }
 

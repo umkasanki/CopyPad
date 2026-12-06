@@ -1,8 +1,10 @@
+import AppKit
 import CopyPadCore
 import SwiftUI
 
 @main
 struct CopyPadApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     /// The notes folder. Nil when it cannot be opened or created.
     @State private var store = try? NotesStore(folder: Self.notesFolder)
 
@@ -41,5 +43,23 @@ private struct FolderErrorView: View {
             description: Text(folder.path)
         )
         .frame(minWidth: 600, minHeight: 400)
+    }
+}
+
+/// Saves the open page when the app quits. If its edits cannot be written
+/// (a conflict or a failed save), asks before quitting (SPEC 8: no data loss).
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// The page on screen; set by `PageView`.
+    @MainActor static weak var openEditor: PageEditor?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let editor = Self.openEditor, !editor.save() else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = "Unsaved changes"
+        alert.informativeText = "The open page has edits that could not be saved. "
+            + "Quit anyway and lose them?"
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Quit Anyway")
+        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
 }

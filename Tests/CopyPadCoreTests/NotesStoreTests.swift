@@ -37,6 +37,25 @@ struct NotesStoreTests {
         #expect(store.pages.map(\.fileName) == ["z.md", "git.md", "a.md"])
     }
 
+    @Test func foldersNamedLikePagesAreNotListed() throws {
+        let store = try NotesStore(folder: folder, watch: false)
+        try FileManager.default.createDirectory(at: folder.appending(path: "archive.md"),
+                                                withIntermediateDirectories: true)
+        try write("# Git\n", "git.md")
+        store.reload()
+        #expect(store.pages.map(\.fileName) == ["git.md"])
+    }
+
+    @Test func savingAFileDeletedMeanwhileWritesItAnew() throws {
+        let store = try NotesStore(folder: folder, watch: false)
+        try write("---\ntitle: Docker\n---\nold\n", "docker.md")
+        try FileManager.default.removeItem(at: folder.appending(path: "docker.md"))
+        let saved = try store.save(PageDocument(text: "---\ntitle: Docker Compose\n---\nnew\n"),
+                                   as: "docker.md")
+        #expect(saved == "docker-compose.md")
+        #expect(try contents("docker-compose.md") == "---\ntitle: Docker Compose\n---\nnew\n")
+    }
+
     @Test func savingWithTitleRenamesFile() throws {
         let store = try NotesStore(folder: folder, watch: false)
         let name = try store.createPage()

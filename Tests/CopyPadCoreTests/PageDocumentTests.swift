@@ -40,6 +40,28 @@ struct PageDocumentTests {
         }
     }
 
+    @Test func windowsLineEndingsAreParsedAndKept() {
+        let text = "---\r\ntitle: Docker\r\n---\r\n\r\n# Head\r\nls\r\n"
+        var doc = PageDocument(text: text)
+        #expect(doc["title"] == "Docker")
+        #expect(doc.body == "# Head\nls\n")
+        #expect(doc.text == text)
+        doc.body = "# Head\npwd\n"
+        #expect(doc.text == "---\r\ntitle: Docker\r\n---\r\n\r\n# Head\r\npwd\r\n")
+    }
+
+    @Test func headingTitleWithWindowsLineEndings() {
+        #expect(PageDocument(text: "# Git\r\nls\r\n").title(fileName: "git.md") == "Git")
+    }
+
+    @Test(arguments: ["true", "No", "null", "~", "2024", "8.3"])
+    func valuesYamlReadsAsNonTextAreQuoted(value: String) {
+        var doc = PageDocument(body: "")
+        doc["title"] = value
+        #expect(doc.text == "---\ntitle: \"\(value)\"\n---\n\n")
+        #expect(PageDocument(text: doc.text)["title"] == value)
+    }
+
     @Test func settingTitleKeepsUnknownLines() {
         var doc = PageDocument(text: "---\ntags: [cli]\ntitle: Old\n---\nbody")
         doc["title"] = "New"

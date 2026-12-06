@@ -35,8 +35,12 @@ public final class NotesStore {
 
     /// Re-reads the list of pages from disk.
     public func reload() {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        pages = names
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.isRegularFileKey])) ?? []
+        pages = urls
+            // Regular files only: a folder named `archive.md` is not a page.
+            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+            .map(\.lastPathComponent)
             .filter { !$0.hasPrefix(".") && $0.lowercased().hasSuffix(".md") }
             .map { name in
                 let document = (try? read(name)) ?? PageDocument(body: "")
@@ -58,15 +62,25 @@ public final class NotesStore {
 
     /// Saves a page. When the document has a `title`, the file is first
     /// renamed to match it (SPEC 3.0). Returns the file name it was saved as.
+    /// If the write fails, the rename is undone, so the caller's file name
+    /// stays valid. A file deleted by another app is written anew.
     @discardableResult
     public func save(_ document: PageDocument, as fileName: String) throws -> String {
         var target = fileName
+        var renamed = false
         if let title = document["title"] {
             target = FileNaming.fileName(forTitle: title, taken: existingNames,
                                          current: fileName)
-            if target != fileName { try rename(fileName, to: target) }
+            if target != fileName {
+                renamed = try rename(fileName, to: target)
+            }
         }
-        try document.text.write(to: url(of: target), atomically: true, encoding: .utf8)
+        do {
+            try document.text.write(to: url(of: target), atomically: true, encoding: .utf8)
+        } catch {
+            if renamed { _ = try? rename(target, to: fileName) }
+            throw error
+        }
         reload()
         return target
     }
@@ -88,11 +102,14 @@ public final class NotesStore {
         folder.appending(path: fileName, directoryHint: .notDirectory)
     }
 
-    /// Renames a file. A change of letter case only ("Docker.md" →
+    /// Renames a file; returns false when there was no file to rename (it
+    /// was deleted meanwhile). A change of letter case only ("Docker.md" →
     /// "docker.md") goes through a temporary name, because the default macOS
     /// file system treats both names as the same file.
-    private func rename(_ old: String, to new: String) throws {
+    @discardableResult
+    private func rename(_ old: String, to new: String) throws -> Bool {
         let manager = FileManager.default
+        guard manager.fileExists(atPath: url(of: old).path) else { return false }
         if old.lowercased() == new.lowercased() {
             let temporary = ".rename-\(UUID().uuidString).md"
             try manager.moveItem(at: url(of: old), to: url(of: temporary))
@@ -100,5 +117,6 @@ public final class NotesStore {
         } else {
             try manager.moveItem(at: url(of: old), to: url(of: new))
         }
+        return true
     }
 }

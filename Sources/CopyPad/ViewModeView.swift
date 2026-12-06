@@ -31,9 +31,9 @@ struct ViewModeView: View {
     @ViewBuilder
     private func blockView(_ block: Block, index: Int) -> some View {
         switch block {
-        case .heading(let level, let text):
-            Text(text)
-                .font(level == 1 ? .title.bold() : level == 2 ? .title2.bold() : .title3.weight(.semibold))
+        case .heading(let level, let pieces):
+            Text(Self.headingText(pieces, level: level))
+                .font(Self.headingFont(level: level))
                 .padding(.top, 8)
         case .paragraph(let lines):
             VStack(alignment: .leading, spacing: 4) {
@@ -45,6 +45,29 @@ struct ViewModeView: View {
             }
         case .code(let codeBlock):
             CodeBlockView(block: codeBlock, index: index, copied: copied, onCopy: copy)
+        }
+    }
+
+    private static func headingFont(level: Int, design: Font.Design = .default) -> Font {
+        switch level {
+        case 1: .system(.title, design: design).bold()
+        case 2: .system(.title2, design: design).bold()
+        default: .system(.title3, design: design).weight(.semibold)
+        }
+    }
+
+    /// Heading text; inline code is shown in monospace of the same size,
+    /// without backticks.
+    private static func headingText(_ pieces: [Inline], level: Int) -> AttributedString {
+        pieces.reduce(into: AttributedString()) { result, piece in
+            switch piece {
+            case .text(let text):
+                result += AttributedString(text)
+            case .code(let text):
+                var code = AttributedString(text)
+                code.font = headingFont(level: level, design: .monospaced)
+                result += code
+            }
         }
     }
 
@@ -92,7 +115,8 @@ private struct CodeBlockView: View {
                 rows
                     .overlay(alignment: .topTrailing) {
                         // Hidden while the first row shows its own "Copied".
-                        if copied != .row(block: index, row: 0), !block.copyText.isEmpty {
+                        if copied != .row(block: index, row: visibleRows.first?.offset ?? 0),
+                           !block.copyText.isEmpty {
                             copyBlockButton
                         }
                     }
@@ -110,9 +134,19 @@ private struct CodeBlockView: View {
         return nil
     }
 
+    /// The rows without empty lines at the start and end of the block, so
+    /// the first row is always level with the copy icon. Each keeps its
+    /// index in the block, which names it in `CopyTarget`.
+    private var visibleRows: [(offset: Int, element: CodeRow)] {
+        let rows = Array(block.rows.enumerated())
+        guard let first = rows.firstIndex(where: { $0.element != .blank }),
+              let last = rows.lastIndex(where: { $0.element != .blank }) else { return [] }
+        return Array(rows[first...last])
+    }
+
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(block.rows.enumerated()), id: \.offset) { rowIndex, row in
+            ForEach(visibleRows, id: \.offset) { rowIndex, row in
                 switch row {
                 case .command(let command):
                     CommandRowView(command: command, copied: copied == .row(block: index, row: rowIndex)) {

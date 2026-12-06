@@ -35,6 +35,18 @@ struct PageEditorTests {
         #expect(!editor.isDirty)
     }
 
+    @Test func saveReportsEditsLeftUnsavedDuringAConflict() throws {
+        try write("old\n", "notes.md")
+        let editor = try editor("notes.md")
+        #expect(editor.save()) // nothing to save
+        editor.body = "mine\n"
+        try write("theirs\n", "notes.md")
+        editor.diskDidChange()
+        #expect(editor.hasExternalChange)
+        #expect(!editor.save())
+        #expect(try contents("notes.md") == "theirs\n")
+    }
+
     @Test func newTitleRenamesFileAndReportsIt() throws {
         let editor = try editor(try store.createPage())
         var renamed: String?

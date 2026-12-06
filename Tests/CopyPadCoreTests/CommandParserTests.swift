@@ -21,11 +21,16 @@ struct CommandParserTests {
     @Test func headingsUpToLevelThree() {
         let blocks = CommandParser.parse("# One\n## Two ##\n### Three\n#### Four\n#nospace")
         #expect(blocks == [
-            .heading(level: 1, text: "One"),
-            .heading(level: 2, text: "Two"),
-            .heading(level: 3, text: "Three"),
+            .heading(level: 1, text: [.text("One")]),
+            .heading(level: 2, text: [.text("Two")]),
+            .heading(level: 3, text: [.text("Three")]),
             .paragraph(lines: [[.text("#### Four")], [.text("#nospace")]]),
         ])
+    }
+
+    @Test func headingKeepsInlineCodeApart() {
+        #expect(CommandParser.parse("## Start `ddev`") ==
+                [.heading(level: 2, text: [.text("Start "), .code("ddev")])])
     }
 
     @Test func paragraphsAreSplitByEmptyLines() {
@@ -83,6 +88,8 @@ struct CommandParserTests {
         ("grep '  #' file", "grep '  #' file", nil),
         ("echo \"a  # b\"  # real", "echo \"a  # b\"", "# real"),
         ("echo it's  # note", "echo it's", "# note"),
+        ("echo \"a \\\" b  # c\"", "echo \"a \\\" b  # c\"", nil),
+        ("echo \\\"x  # note", "echo \\\"x", "# note"),
     ] as [(String, String, String?)])
     func trailingComment(line: String, text: String, comment: String?) {
         #expect(rows("```\n\(line)\n```") == [command(text, comment)])

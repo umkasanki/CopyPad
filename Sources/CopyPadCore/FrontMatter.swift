@@ -46,11 +46,18 @@ public struct FrontMatter: Equatable, Sendable {
             || value.contains(": ") || value.contains(" #") || value.hasSuffix(":")
             || value.first!.unicodeScalars.allSatisfy(special.contains)
             || value != value.trimmingCharacters(in: .whitespaces)
+            || readsAsNonText(value)
         guard needsQuotes else { return value }
         let escaped = value
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         return "\"\(escaped)\""
+    }
+
+    /// Plain words YAML reads as a boolean, null or number, not as text.
+    private static func readsAsNonText(_ value: String) -> Bool {
+        let words: Set = ["true", "false", "yes", "no", "on", "off", "y", "n", "null", "~"]
+        return words.contains(value.lowercased()) || Double(value) != nil
     }
 
     private static func unquote(_ raw: String) -> String {
