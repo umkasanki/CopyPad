@@ -47,6 +47,18 @@ struct PageEditorTests {
         #expect(try contents("notes.md") == "theirs\n")
     }
 
+    @Test func pickedIconIsWrittenAndResetRemovesIt() throws {
+        try write("---\ntitle: Git\n---\n\ngit status\n", "git.md")
+        let editor = try editor("git.md")
+        #expect(editor.icon == "")
+        editor.icon = "github"
+        editor.save()
+        #expect(try contents("git.md") == "---\ntitle: Git\nicon: github\n---\n\ngit status\n")
+        editor.icon = ""
+        editor.save()
+        #expect(try contents("git.md") == "---\ntitle: Git\n---\n\ngit status\n")
+    }
+
     @Test func newTitleRenamesFileAndReportsIt() throws {
         let editor = try editor(try store.createPage())
         var renamed: String?

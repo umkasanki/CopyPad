@@ -42,7 +42,8 @@ struct SidebarView: View {
             onSelect(page.fileName)
         } label: {
             HStack(spacing: 10) {
-                PageIconView(title: page.title, icon: page.icon, size: 32)
+                PageIconView(title: page.title, icon: IconLibrary.bundled.icon(for: page), size: 32,
+                             plain: true)
                 if !collapsed {
                     Text(page.title)
                         .font(.body)

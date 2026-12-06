@@ -10,11 +10,12 @@ struct PageHeaderView: View {
     let focusTitle: Bool
 
     @FocusState private var titleFocused: Bool
+    @State private var pickerShown = false
 
     var body: some View {
         HStack(spacing: 12) {
-            PageIconView(title: editor.displayTitle, icon: nil, size: 28)
             if mode == .edit {
+                iconButton
                 // The placeholder shows the title the page has without one
                 // typed: its heading or its file name.
                 TextField(editor.displayTitle, text: $editor.title)
@@ -22,6 +23,7 @@ struct PageHeaderView: View {
                     .font(.title2)
                     .focused($titleFocused)
             } else {
+                PageIconView(title: editor.displayTitle, icon: icon, size: 28)
                 Text(editor.displayTitle)
                     .font(.title2)
                     .lineLimit(1)
@@ -42,6 +44,35 @@ struct PageHeaderView: View {
         .frame(height: ContentView.headerHeight)
         .onAppear {
             if focusTitle { titleFocused = true }
+        }
+    }
+
+    /// The icon picked by hand, else the automatic match (SPEC 4.6).
+    private var icon: SimpleIcon? {
+        IconLibrary.bundled.icon(for: PageInfo(fileName: editor.fileName, title: editor.displayTitle,
+                                               icon: editor.icon.isEmpty ? nil : editor.icon))
+    }
+
+    /// In Edit mode the icon is a large button that opens the picker.
+    private var iconButton: some View {
+        Button {
+            pickerShown = true
+        } label: {
+            PageIconView(title: editor.displayTitle, icon: icon, size: 28)
+                .padding(6)
+                .background(Color.primary.opacity(pickerShown ? 0.14 : 0.07),
+                            in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Choose icon")
+        .accessibilityLabel("Choose icon")
+        .popover(isPresented: $pickerShown, arrowEdge: .bottom) {
+            IconPickerView(selected: editor.icon) { slug in
+                editor.icon = slug
+                editor.save() // the sidebar shows the new icon right away
+                pickerShown = false
+            }
         }
     }
 }

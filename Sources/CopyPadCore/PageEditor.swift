@@ -15,6 +15,12 @@ public final class PageEditor {
         didSet { if title != oldValue { contentChanged() } }
     }
 
+    /// The `icon` front matter value: a Simple Icons slug picked by hand.
+    /// Empty means "match automatically" (SPEC 4.6).
+    public var icon: String {
+        didSet { if icon != oldValue { contentChanged() } }
+    }
+
     /// The text shown in the editor (the file without its front matter).
     public var body: String {
         didSet { if body != oldValue { contentChanged() } }
@@ -49,6 +55,7 @@ public final class PageEditor {
         self.document = document
         self.savedText = document.text
         self.title = document["title"] ?? ""
+        self.icon = document["icon"] ?? ""
         self.body = document.body
     }
 
@@ -116,6 +123,7 @@ public final class PageEditor {
     private var edited: PageDocument {
         var result = document
         result["title"] = title.isEmpty ? nil : title
+        result["icon"] = icon.isEmpty ? nil : icon
         result.body = body
         return result
     }
@@ -125,6 +133,7 @@ public final class PageEditor {
         document = disk
         savedText = disk.text
         title = disk["title"] ?? ""
+        icon = disk["icon"] ?? ""
         body = disk.body
         isLoading = false
     }

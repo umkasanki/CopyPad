@@ -241,12 +241,30 @@ header starts after them.
 - Icons come from [Simple Icons](https://simpleicons.org) (CC0): logos of
   languages, tools and apps, shown in their brand colour. The set is bundled
   with the app; no network access.
+- Look: in the sidebar, just the logo in its brand colour; a near-black logo
+  on a dark window (or a near-white one on a light window) takes the text
+  colour. In the page header and the picker, the logo on a circle of its
+  brand colour; the logo is white, or dark on light brand colours, and
+  near-black circles get a thin outline so they stay visible on a dark
+  window.
 - Automatic match: without an `icon` key, the app looks for a Simple Icons
-  slug equal to the slugified title, then to the file name (`Docker` →
-  `docker`, `git.md` → `git`). The match is not written to the file.
+  slug made from the title, then from the file name, by the Simple Icons
+  rules (lower case; `+` → `plus`, `.` → `dot`, `&` → `and`; accents
+  dropped; other characters removed). `Docker` → `docker`, `Craft CMS` and
+  `craft-cms.md` → `craftcms`, `Node.js` → `nodedotjs`. The match is not
+  written to the file. An `icon` value that is not in the set falls back to
+  the automatic match.
 - Fallback: a circle with the first letter of the title.
-- Picker: a grid of large icons with a search field and a **Reset to
-  automatic** button. Picking an icon writes `icon:` to the front matter.
+- Picker: in Edit mode the header icon is a large button that opens a
+  popover with a search field, a **Reset to automatic** button and a grid of
+  large icons with their names. Search looks at names, slugs and aliases:
+  exact matches first, then names that start with the query, then names
+  that contain it. One click on an icon writes `icon:` to the front matter
+  and closes the picker; Reset removes the key.
+- Data: `Sources/CopyPad/Resources/simple-icons.json`, built from the Simple
+  Icons npm package by `scripts/build-simple-icons.py` (slug, title, colour,
+  path and aliases of every icon). `simple-icons-NOTICE.md` next to it
+  gives the version, the CC0 licence and the trademark note.
 
 ## 5. Technical design
 
@@ -267,7 +285,8 @@ header starts after them.
 |---|---|
 | `NotesStore` | Lists `.md` files in the folder, reads/writes them, renames a file when its title changes, watches the folder for external changes (FSEvents or a `DispatchSource` on the directory, so atomic saves by other editors are caught) |
 | `FrontMatter` | Pure functions: split a file into front matter and body, read `title`/`icon`, write them back keeping unknown lines; slugify titles. Covered by unit tests |
-| `IconLibrary` | Loads the bundled Simple Icons, matches a title or file name to a slug, renders an icon |
+| `SVGPath` | Reads SVG path data into lines and curves (arcs become curves). Covered by unit tests |
+| `IconLibrary` | Loads the bundled Simple Icons, matches a title or file name to a slug, searches for the picker. Covered by unit tests |
 | `CommandParser` | Pure function: text → `[Block]` (heading, paragraph, codeBlock(rows), inline code). Handles comments and `\` continuations |
 | `ClipboardService` | Writes plain text to `NSPasteboard`, plays the optional sound |
 | `ViewModeView` | Renders blocks, handles clicks and the copied feedback |
