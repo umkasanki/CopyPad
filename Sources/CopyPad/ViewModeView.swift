@@ -201,8 +201,9 @@ private struct CodeBlockView: View {
     }
 }
 
-/// One command: the whole row is the click target (SPEC 4.3).
-private struct CommandRowView: View {
+/// One command: the whole row is the click target (SPEC 4.3). Also used by
+/// the search results.
+struct CommandRowView: View {
     let command: Command
     let copied: Bool
     /// Show a copy icon at the right end (a block of one command).

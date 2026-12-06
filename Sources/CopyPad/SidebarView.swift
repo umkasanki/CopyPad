@@ -8,8 +8,16 @@ struct SidebarView: View {
     let store: NotesStore
     let selection: String?
     let collapsed: Bool
+    @Binding var searchText: String
+    var searchFocused: FocusState<Bool>.Binding
     let onSelect: (String) -> Void
     let onNewPage: () -> Void
+    /// The search button of the collapsed column: expand and search.
+    let onSearch: () -> Void
+    /// Return in the search field.
+    let onSubmitSearch: () -> Void
+    /// ⌘Return in the search field.
+    let onOpenFirstResult: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,6 +25,14 @@ struct SidebarView: View {
             // drawn by the window) sit here.
             Color.clear.frame(height: ContentView.headerHeight)
             Divider()
+            Group {
+                if collapsed {
+                    searchButton
+                } else {
+                    searchField
+                }
+            }
+            .padding([.horizontal, .top], 8)
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(store.pages) { page in
@@ -42,7 +58,8 @@ struct SidebarView: View {
             onSelect(page.fileName)
         } label: {
             HStack(spacing: 10) {
-                PageIconView(title: page.title, icon: IconLibrary.bundled.icon(for: page), size: 32,
+                PageIconView(title: page.title, icon: IconLibrary.bundled.icon(for: page),
+                             size: PageIconView.size(for: .body),
                              plain: true)
                 if !collapsed {
                     Text(page.title)
@@ -63,6 +80,54 @@ struct SidebarView: View {
         }
         .buttonStyle(.plain)
         .help(page.title) // tooltip: an extra, the title is not hover-only when expanded
+    }
+
+    /// Search across all pages (SPEC 4.1); the results fill the page area.
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Search", text: $searchText)
+                .textFieldStyle(.plain)
+                .focused(searchFocused)
+                .onSubmit(onSubmitSearch)
+                .onKeyPress(.return, phases: .down) { press in
+                    guard press.modifiers.contains(.command) else { return .ignored }
+                    onOpenFirstResult()
+                    return .handled
+                }
+                .onExitCommand { searchText = "" }
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Clear the search")
+            }
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 3)
+        .frame(height: 34)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// The collapsed column has no room for the field: one click expands
+    /// the sidebar with the cursor in the field.
+    private var searchButton: some View {
+        Button(action: onSearch) {
+            Image(systemName: "magnifyingglass")
+                .font(.title2)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Search (⌘F)")
+        .accessibilityLabel("Search")
     }
 
     /// Same look and height as the Edit button, stretched to the sidebar width.

@@ -12,6 +12,11 @@ struct ContentView: View {
     @State private var isNewPage = false
     @State private var mode: PageMode = .view
     @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
+    @State private var searchText = ""
+    @FocusState private var searchFocused: Bool
+    /// Return and ⌘Return in the search field, passed on to the results.
+    @State private var copyFirstRequest = 0
+    @State private var openFirstRequest = 0
 
     /// Height of the header strips; matches the window's toolbar area, so the
     /// window buttons and the sidebar button sit centred in the sidebar's strip.
@@ -24,10 +29,31 @@ struct ContentView: View {
         HStack(spacing: 0) {
             SidebarView(store: store, selection: editor?.fileName,
                         collapsed: sidebarCollapsed,
-                        onSelect: open, onNewPage: createPage)
+                        searchText: $searchText, searchFocused: $searchFocused,
+                        onSelect: openFromSidebar, onNewPage: createPage,
+                        onSearch: startSearch,
+                        onSubmitSearch: { copyFirstRequest += 1 },
+                        onOpenFirstResult: { openFirstRequest += 1 })
             Divider()
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    if isSearching {
+                        SearchResultsView(store: store, query: searchText,
+                                          headerInset: headerInset,
+                                          copyFirstRequest: copyFirstRequest,
+                                          openFirstRequest: openFirstRequest,
+                                          onOpen: openFromSearch,
+                                          onClear: { searchText = "" })
+                    }
+                }
+        }
+        // ⌘F: an extra (SPEC 2); the field and the search button are the way.
+        .background {
+            Button("Search", action: startSearch)
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
         .ignoresSafeArea(.container, edges: .top) // draw up to the top edge
         .frame(minWidth: 700, minHeight: 450)
@@ -62,6 +88,38 @@ struct ContentView: View {
         }
         // Autosave also runs when switching mode (SPEC 4.4).
         .onChange(of: mode) { editor?.save() }
+        // The results cover the page: write its edits first.
+        .onChange(of: isSearching) { if isSearching { editor?.save() } }
+    }
+
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The search button and ⌘F: expand the sidebar if needed and put the
+    /// cursor in the field.
+    private func startSearch() {
+        if sidebarCollapsed {
+            withAnimation(.easeInOut(duration: 0.2)) { sidebarCollapsed = false }
+        }
+        // The field appears with the expanded sidebar; focus it after that.
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            searchFocused = true
+        }
+    }
+
+    /// A click on a page in the sidebar also ends a search.
+    private func openFromSidebar(_ fileName: String) {
+        searchText = ""
+        open(fileName)
+    }
+
+    /// Open in the results: show the page and clear the search (SPEC 4.1).
+    private func openFromSearch(_ fileName: String) {
+        searchText = ""
+        searchFocused = false
+        open(fileName)
     }
 
     @ViewBuilder

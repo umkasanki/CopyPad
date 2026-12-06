@@ -192,11 +192,20 @@ header starts after them.
   the exception in section 2). It asks for confirmation ("Move ddev.md to
   the Trash?") and then moves the file to the Trash. There is no Rename:
   editing the title renames the file.
-- Search field filters across all pages: matching command rows are listed,
-  grouped by page. Clicking a row copies it, like in View mode. Each group
-  header has a large **Open** button that opens the page and clears the
-  search. Keyboard extras: Return copies the first result, ⌘Return opens its
-  page.
+- Search field at the top of the sidebar filters across all pages. While
+  it has text, the results fill the page area (the open page stays below,
+  its edits saved first): matching command rows grouped by page, in sidebar
+  order. A command matches when every word of the query occurs in it, its
+  comment, the heading above it or the page title, ignoring case and
+  accents; inline `code` counts as a command, comment-only rows do not.
+  Clicking a row copies it, like in View mode. Each group header has a
+  large **Open** button that opens the page and clears the search. The
+  results header has a large **Clear Search** button; the × in the field,
+  Esc and clicking a page in the sidebar also end the search. Keyboard
+  extras: Return copies the first result, ⌘Return opens its page, ⌘F puts
+  the cursor in the field.
+- Collapsed, the column has a large search button above the page icons:
+  one click expands the sidebar with the cursor in the search field.
 
 ### 4.2 Header
 
@@ -241,11 +250,13 @@ header starts after them.
 - Icons come from [Simple Icons](https://simpleicons.org) (CC0): logos of
   languages, tools and apps, shown in their brand colour. The set is bundled
   with the app; no network access.
-- Look: in the sidebar, just the logo in its brand colour; a near-black logo
-  on a dark window (or a near-white one on a light window) takes the text
-  colour. In the page header and the picker, the logo on a circle of its
-  brand colour; the logo is white, or dark on light brand colours, and
-  near-black circles get a thin outline so they stay visible on a dark
+- Look: in the sidebar and the page header, the logo in its brand colour,
+  fitted by its drawing into a neutral circle, so every icon has the same
+  shape; a near-black logo on a dark window (or a near-white one on a
+  light window) takes the text colour. Pages without a logo get the same
+  circle with their first letter in colour. In the picker, the logo is
+  white (or dark on light brand colours) on a circle of its brand colour,
+  and near-black circles get a thin outline so they stay visible on a dark
   window.
 - Automatic match: without an `icon` key, the app looks for a Simple Icons
   slug made from the title, then from the file name, by the Simple Icons
@@ -291,7 +302,7 @@ header starts after them.
 | `ClipboardService` | Writes plain text to `NSPasteboard`, plays the optional sound |
 | `ViewModeView` | Renders blocks, handles clicks and the copied feedback |
 | `EditModeView` | Text editor with autosave |
-| `SearchIndex` | Searches command rows across all pages |
+| `SearchIndex` | Searches command rows across all pages. Covered by unit tests |
 
 `CommandParser` has no UI dependencies and is fully covered by unit tests
 (comments with spaces and tabs, `#` inside commands and quotes,

@@ -1,23 +1,42 @@
+import AppKit
 import CopyPadCore
 import SwiftUI
 
-/// A page icon (SPEC 4.6): the brand logo on a circle of its brand colour,
-/// or, without a logo, a coloured circle with the first letter of the title.
+/// A page icon (SPEC 4.6): the brand logo in a circle, or, without a logo,
+/// a circle with the first letter of the title.
 struct PageIconView: View {
     let title: String
     let icon: SimpleIcon?
     let size: CGFloat
-    /// Just the logo in its brand colour, without the circle (the sidebar).
+    /// The logo in its brand colour on a neutral circle (sidebar and page
+    /// header) instead of a white logo on a brand-colour circle.
     var plain = false
 
     @Environment(\.colorScheme) private var colorScheme
 
+    /// Icon size per point of the text next to it: the sidebar's 32-point
+    /// icon beside 13-point body text. Every page icon keeps this ratio, so
+    /// it stays in proportion to its title.
+    static let sizePerFontPoint: CGFloat = 32 / 13
+
+    /// The icon size for a title set in this text style.
+    static func size(for style: NSFont.TextStyle) -> CGFloat {
+        (NSFont.preferredFont(forTextStyle: style).pointSize * sizePerFontPoint).rounded()
+    }
+
     var body: some View {
         Group {
             if let icon, plain {
-                IconGlyph(path: IconPaths.path(for: icon))
-                    .fill(glyphColor(icon))
-                    .frame(width: size * 0.8, height: size * 0.8)
+                // A neutral circle gives every logo the same shape; the logo
+                // keeps its brand colour.
+                Circle()
+                    .fill(Color.primary.opacity(0.1))
+                    .overlay {
+                        IconGlyph(path: IconPaths.path(for: icon), fitsDrawing: true)
+                            .fill(glyphColor(icon))
+                            .frame(width: size * 0.56, height: size * 0.56)
+                    }
+                    .frame(width: size, height: size)
             } else if let icon {
                 Circle()
                     .fill(Color(red: icon.rgb.red, green: icon.rgb.green, blue: icon.rgb.blue))
@@ -33,17 +52,19 @@ struct PageIconView: View {
                             Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
                         }
                     }
+                    .frame(width: size, height: size)
             } else {
+                // Plain: the same neutral circle as a logo, the letter in colour.
                 Circle()
-                    .fill(color)
+                    .fill(plain ? Color.primary.opacity(0.1) : color)
                     .overlay {
                         Text(letter)
                             .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(plain ? color : .white)
                     }
+                    .frame(width: size, height: size)
             }
         }
-        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
@@ -73,12 +94,19 @@ struct PageIconView: View {
 /// A Simple Icons logo, drawn from its 24×24 path and scaled to fit.
 struct IconGlyph: Shape {
     let path: Path
+    /// Fit the drawing itself, not its 24×24 box: logos that leave empty
+    /// space in the box come out as large as the others.
+    var fitsDrawing = false
 
     func path(in rect: CGRect) -> Path {
-        let scale = min(rect.width, rect.height) / 24
-        return path.applying(CGAffineTransform(scaleX: scale, y: scale)
-            .concatenating(CGAffineTransform(translationX: rect.minX + (rect.width - 24 * scale) / 2,
-                                             y: rect.minY + (rect.height - 24 * scale) / 2)))
+        let box = fitsDrawing ? path.boundingRect : CGRect(x: 0, y: 0, width: 24, height: 24)
+        guard box.width > 0, box.height > 0 else { return Path() }
+        let scale = min(rect.width / box.width, rect.height / box.height)
+        // Move the box to the origin, scale it, then centre it in the rect.
+        return path.applying(CGAffineTransform(translationX: -box.minX, y: -box.minY)
+            .concatenating(CGAffineTransform(scaleX: scale, y: scale))
+            .concatenating(CGAffineTransform(translationX: rect.minX + (rect.width - box.width * scale) / 2,
+                                             y: rect.minY + (rect.height - box.height * scale) / 2)))
     }
 }
 
