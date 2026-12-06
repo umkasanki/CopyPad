@@ -12,6 +12,8 @@ struct SidebarView: View {
     var searchFocused: FocusState<Bool>.Binding
     let onSelect: (String) -> Void
     let onNewPage: () -> Void
+    /// "Move to Trash…" in a page's context menu; the caller asks first.
+    let onDelete: (String) -> Void
     /// The search button of the collapsed column: expand and search.
     let onSearch: () -> Void
     /// Return in the search field.
@@ -80,6 +82,13 @@ struct SidebarView: View {
         }
         .buttonStyle(.plain)
         .help(page.title) // tooltip: an extra, the title is not hover-only when expanded
+        // The one right-click action (SPEC 2): a rare file operation, kept
+        // away from the single clicks used every day.
+        .contextMenu {
+            Button("Move to Trash…", systemImage: "trash", role: .destructive) {
+                onDelete(page.fileName)
+            }
+        }
     }
 
     /// Search across all pages (SPEC 4.1); the results fill the page area.

@@ -20,6 +20,30 @@ struct NotesStoreTests {
         try String(contentsOf: folder.appending(path: name), encoding: .utf8)
     }
 
+    @Test func trashRemovesThePageFromTheList() throws {
+        let store = try NotesStore(folder: folder, watch: false)
+        try write("docker ps\n", "docker.md")
+        try write("git status\n", "git.md")
+        store.reload()
+        var removed: [String] = []
+        try store.trash("docker.md") { url in
+            removed.append(url.lastPathComponent)
+            try FileManager.default.removeItem(at: url)
+        }
+        #expect(removed == ["docker.md"])
+        #expect(store.pages.map(\.fileName) == ["git.md"])
+    }
+
+    @Test func failedTrashKeepsThePage() throws {
+        let store = try NotesStore(folder: folder, watch: false)
+        try write("docker ps\n", "docker.md")
+        store.reload()
+        #expect(throws: CocoaError.self) {
+            try store.trash("docker.md") { _ in throw CocoaError(.fileWriteNoPermission) }
+        }
+        #expect(store.pages.map(\.fileName) == ["docker.md"])
+    }
+
     @Test func createsMissingFolder() throws {
         _ = try NotesStore(folder: folder, watch: false)
         #expect(FileManager.default.fileExists(atPath: folder.path))

@@ -94,6 +94,17 @@ public final class NotesStore {
         return name
     }
 
+    /// Moves a page to the Trash (SPEC 4.1), so it can be put back from
+    /// Finder. `remove` does the move; tests pass their own so they do not
+    /// fill the real Trash.
+    public func trash(_ fileName: String,
+                      remove: (URL) throws -> Void = { url in
+                          try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                      }) throws {
+        defer { reload() }
+        try remove(url(of: fileName))
+    }
+
     private var existingNames: Set<String> {
         Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
     }

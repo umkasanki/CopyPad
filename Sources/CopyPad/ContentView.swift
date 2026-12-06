@@ -20,6 +20,8 @@ struct ContentView: View {
     /// Return and ⌘Return in the search field, passed on to the results.
     @State private var copyFirstRequest = 0
     @State private var openFirstRequest = 0
+    /// The page waiting for "Move to Trash" to be confirmed.
+    @State private var pageToDelete: String?
 
     /// Height of the header strips; matches the window's toolbar area, so the
     /// window buttons and the sidebar button sit centred in the sidebar's strip.
@@ -35,6 +37,7 @@ struct ContentView: View {
                             collapsed: sidebarCollapsed,
                             searchText: $searchText, searchFocused: $searchFocused,
                             onSelect: openFromSidebar, onNewPage: createPage,
+                            onDelete: { pageToDelete = $0 },
                             onSearch: startSearch,
                             onSubmitSearch: { copyFirstRequest += 1 },
                             onOpenFirstResult: { openFirstRequest += 1 })
@@ -77,6 +80,16 @@ struct ContentView: View {
                 .help(sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar")
                 .keyboardShortcut("s", modifiers: [.command, .control])
             }
+        }
+        .alert("Move \(pageToDelete ?? "") to the Trash?",
+               isPresented: Binding(get: { pageToDelete != nil },
+                                    set: { if !$0 { pageToDelete = nil } })) {
+            Button("Move to Trash", role: .destructive) {
+                if let name = pageToDelete { delete(name) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You can put it back from the Trash in Finder.")
         }
         // "Keep the window on top" setting (SPEC 4.5).
         .background(WindowLevelSetter(floating: alwaysOnTop))
@@ -196,6 +209,22 @@ struct ContentView: View {
         editor = try? PageEditor(store: store, fileName: fileName)
         isNewPage = false
         mode = .view
+    }
+
+    /// Moves a page to the Trash (SPEC 4.1). The open page is closed first
+    /// without saving: its edits go to the Trash with it, and a save would
+    /// otherwise write the file back.
+    private func delete(_ fileName: String) {
+        let wasOpen = editor?.fileName == fileName
+        if wasOpen { editor = nil }
+        do {
+            try store.trash(fileName)
+        } catch {
+            NSSound.beep()
+        }
+        if wasOpen || editor == nil, let first = store.pages.first {
+            open(first.fileName)
+        }
     }
 
     /// A new page opens in Edit mode with the cursor in the title (SPEC 4.1).

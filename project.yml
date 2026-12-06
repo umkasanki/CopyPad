@@ -27,6 +27,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.copypad.CopyPad
         GENERATE_INFOPLIST_FILE: YES
+        # App icon from Sources/CopyPad/Assets.xcassets (scripts/build-app-icon.sh).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: CopyPad
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         # No App Sandbox and no notarization (SPEC section 5).

@@ -302,6 +302,11 @@ once; a sample command under the text size shows the current size.
 - **Sandbox:** off. The app is installed locally (copied to `/Applications`),
   not distributed through the App Store, so it reads and writes the notes
   folder directly.
+- **Install:** `scripts/install.sh` builds Release (universal), signs it ad
+  hoc and copies it to `/Applications`. No notarization.
+- **App icon:** a white note sheet with a `>_` prompt on a brick-red macOS
+  tile, drawn by `scripts/make-app-icon.swift` (CoreGraphics) and written
+  into the asset catalog by `scripts/build-app-icon.sh`.
 
 ### 5.1 Modules
 
