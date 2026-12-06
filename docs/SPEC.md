@@ -152,13 +152,22 @@ Collapsed sidebar: a narrow column of page icons.
 │ ⎇    │                                              │
 │ ＋   │                                              │
 └──────┴──────────────────────────────────────────────┘
+
+Hidden sidebar (setting "Collapsed sidebar: Hide completely").
+┌─────────────────────────────────────────────────────────┐
+│ ●●● [◧]  [🐳] [Docker                       ]  ( Edit )   │
+│─────────────────────────────────────────────────────────│
+│  ...                                                    │
+└─────────────────────────────────────────────────────────┘
 ```
 
 No visible title bar: the sidebar and the page each have a header strip of
 the same height, reaching the top edge of the window and underlined by a
 thin line. The window buttons (close, minimise, zoom) and the sidebar button
 [◧] sit in the sidebar's strip; when the sidebar is collapsed, the sidebar
-button moves to the start of the page's strip.
+button moves to the start of the page's strip. When it is hidden
+completely, the window buttons are in the page's strip too, and the page
+header starts after them.
 
 ### 4.1 Sidebar
 
@@ -171,6 +180,9 @@ button moves to the start of the page's strip.
   extra) with the **+** button at the bottom. The app remembers the state.
   The collapsed column has the same background as the page and shows no
   highlight behind the open page's icon.
+- What collapsing does is a setting (4.5): **Show icons** (default) gives
+  the narrow icon column above; **Hide completely** removes the sidebar and
+  leaves only the page. The toggle button and ⌃⌘S work the same in both.
 - **+ New page** button: creates `untitled.md` right away and opens it in
   Edit mode with the cursor in the title field. No name dialog: the file is
   renamed from the title (3.0).
@@ -215,6 +227,7 @@ button moves to the start of the page's strip.
 ### 4.5 Settings
 
 - Notes folder (choose with an open panel).
+- Collapsed sidebar: show icons (default) or hide completely (4.1).
 - Text size.
 - Copy sound on/off.
 - Window stays on top on/off (handy next to a terminal). Implemented with
@@ -285,7 +298,7 @@ hotkey, placeholders, "run in terminal".
 4. **Icons:** bundled Simple Icons, automatic match, icon picker, icon column
    in the collapsed sidebar.
 5. **Search** across pages.
-6. **Settings**, remember last page, text size.
+6. **Settings**, remember last page, text size, collapsed sidebar mode.
 7. **Polish:** Delete in the sidebar context menu, app icon, local code
    signing, install by copying to `/Applications`, README with screenshots.
 
