@@ -9,11 +9,15 @@ name: Release
 #   - the Xcode project is generated from project.yml, so XcodeGen runs first;
 #   - the app is signed ad hoc. CopyPad asks for no Accessibility or other
 #     privacy grant, so a signature that changes between releases costs
-#     nothing, and no signing identity or secrets are needed.
+#     nothing, and no signing identity is needed.
 #
-# The Homebrew cask (umkasanki/homebrew-tap, Casks/copypad.rb) is not updated
-# here: once the release is published, set its `version` and the `sha256` of
-# the .dmg by hand, then commit and push the tap.
+# After publishing, the job bumps `version` and `sha256` in the Homebrew cask
+# (umkasanki/homebrew-tap, Casks/copypad.rb).
+#
+# Repo secret:
+#   TAP_TOKEN: a token with Contents: write on umkasanki/homebrew-tap (the
+#     default GITHUB_TOKEN cannot push to another repo). Without it the cask
+#     step is skipped and the cask is bumped by hand.
 
 on:
   push:
@@ -25,6 +29,8 @@ permissions:
 jobs:
   release:
     runs-on: macos-latest
+    env:
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
     steps:
       - uses: actions/checkout@v5
 
@@ -77,8 +83,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=${{ steps.ver.outputs.version }}
+          # --notes goes first; --generate-notes appends the changelog.
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --title "CopyPad $V" \
+            --notes "Install via Homebrew:
+          \`\`\`
+          brew tap umkasanki/tap
+          brew trust umkasanki/tap
+          brew install --cask copypad
+          \`\`\`
+          Or download the .dmg below and drag CopyPad into Applications, then clear the quarantine flag once:
+          \`\`\`
+          xattr -dr com.apple.quarantine /Applications/CopyPad.app
+          \`\`\`
+          Requires macOS 14 or later. Signed ad hoc, not notarized." \
             --generate-notes \
             "dist/CopyPad-$V.dmg" "dist/CopyPad-$V.zip"
+
+      - name: Update Homebrew cask
+        if: env.TAP_TOKEN != ''
+        run: |
+          set -euo pipefail
+          V=${{ steps.ver.outputs.version }}
+          SHA=$(shasum -a 256 "dist/CopyPad-$V.dmg" | awk '{print $1}')
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/umkasanki/homebrew-tap.git" tap
+          cd tap
+          sed -i '' -E "s/^  version \".*\"/  version \"$V\"/" Casks/copypad.rb
+          sed -i '' -E "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" Casks/copypad.rb
+          git diff --stat
+          # Re-running the job for the same tag changes nothing: skip the commit.
+          if git diff --quiet; then
+            echo "Cask already at $V"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "copypad $V"
+          git push
+
+      - name: Remind to bump the cask
+        if: env.TAP_TOKEN == ''
+        run: echo "::warning::TAP_TOKEN is not set; bump Casks/copypad.rb in umkasanki/homebrew-tap by hand"

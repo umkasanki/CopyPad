@@ -102,7 +102,8 @@ xcodebuild -project CopyPad.xcodeproj -scheme CopyPad \
 - `Sources/CopyPad`: the SwiftUI app.
 - `scripts/build-app-icon.sh`: redraws the app icon.
 - Releases: push a tag such as `v0.2.0`; `.github/workflows/release.yml`
-  builds the app and publishes a GitHub Release with a `.dmg` and a `.zip`.
+  builds the app, publishes a GitHub Release with a `.dmg` and a `.zip`
+  and bumps the Homebrew cask (needs the `TAP_TOKEN` repo secret).
 - `scripts/build-simple-icons.py`: rebuilds the bundled icon data from the
   Simple Icons npm package.
 - [docs/SPEC.md](docs/SPEC.md): the full specification.
