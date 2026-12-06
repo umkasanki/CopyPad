@@ -51,6 +51,22 @@ name is used, and without `icon` the logo is matched automatically.
 
 ## Install
 
+### Download
+
+Download `CopyPad-<version>.dmg` (or the `.zip`) from the
+[latest release](https://github.com/umkasanki/CopyPad/releases/latest) and
+drag CopyPad into Applications. Requires macOS 14 or later.
+
+The app is signed ad hoc, not notarized, so macOS blocks the first launch.
+Either right-click CopyPad in Applications and choose Open, or remove the
+quarantine flag once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/CopyPad.app
+```
+
+### Build from source
+
 Requirements: macOS 14 or later, Xcode 16 or later, and
 [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
@@ -75,6 +91,8 @@ xcodebuild -project CopyPad.xcodeproj -scheme CopyPad \
   parser, search, icon library), covered by unit tests.
 - `Sources/CopyPad`: the SwiftUI app.
 - `scripts/build-app-icon.sh`: redraws the app icon.
+- Releases: push a tag such as `v0.2.0`; `.github/workflows/release.yml`
+  builds the app and publishes a GitHub Release with a `.dmg` and a `.zip`.
 - `scripts/build-simple-icons.py`: rebuilds the bundled icon data from the
   Simple Icons npm package.
 - [docs/SPEC.md](docs/SPEC.md): the full specification.
