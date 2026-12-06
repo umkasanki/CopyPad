@@ -51,6 +51,16 @@ name is used, and without `icon` the logo is matched automatically.
 
 ## Install
 
+### Homebrew
+
+```sh
+brew tap umkasanki/tap
+brew trust umkasanki/tap        # third-party taps must be trusted once
+brew install --cask copypad
+```
+
+The cask clears the quarantine flag, so the app opens on the first launch.
+
 ### Download
 
 Download `CopyPad-<version>.dmg` (or the `.zip`) from the

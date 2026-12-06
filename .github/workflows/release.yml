@@ -10,6 +10,10 @@ name: Release
 #   - the app is signed ad hoc. CopyPad asks for no Accessibility or other
 #     privacy grant, so a signature that changes between releases costs
 #     nothing, and no signing identity or secrets are needed.
+#
+# The Homebrew cask (umkasanki/homebrew-tap, Casks/copypad.rb) is not updated
+# here: once the release is published, set its `version` and the `sha256` of
+# the .dmg by hand, then commit and push the tap.
 
 on:
   push:
