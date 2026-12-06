@@ -6,7 +6,7 @@ import SwiftUI
 /// would break commands: `"` must stay `"` and `--` must stay `--` (SPEC 4.4).
 struct PlainTextEditor: NSViewRepresentable {
     @Binding var text: String
-    var fontSize: CGFloat = 14
+    @AppStorage(SettingsKey.textSize) private var fontSize = TextSize.standard
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -41,6 +41,10 @@ struct PlainTextEditor: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         let textView = scrollView.documentView as! NSTextView
+        // The text size setting changed.
+        if textView.font?.pointSize != CGFloat(fontSize) {
+            textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        }
         // Only replace the text when it really changed elsewhere (a file
         // reloaded from disk); otherwise typing would reset the cursor.
         if textView.string != text {

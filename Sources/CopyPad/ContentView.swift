@@ -12,6 +12,9 @@ struct ContentView: View {
     @State private var isNewPage = false
     @State private var mode: PageMode = .view
     @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
+    @AppStorage(SettingsKey.collapsedSidebar) private var collapsedMode = CollapsedSidebar.icons
+    @AppStorage(SettingsKey.alwaysOnTop) private var alwaysOnTop = false
+    @AppStorage(SettingsKey.lastPage) private var lastPage = ""
     @State private var searchText = ""
     @FocusState private var searchFocused: Bool
     /// Return and ⌘Return in the search field, passed on to the results.
@@ -27,14 +30,16 @@ struct ContentView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            SidebarView(store: store, selection: editor?.fileName,
-                        collapsed: sidebarCollapsed,
-                        searchText: $searchText, searchFocused: $searchFocused,
-                        onSelect: openFromSidebar, onNewPage: createPage,
-                        onSearch: startSearch,
-                        onSubmitSearch: { copyFirstRequest += 1 },
-                        onOpenFirstResult: { openFirstRequest += 1 })
-            Divider()
+            if !sidebarHidden {
+                SidebarView(store: store, selection: editor?.fileName,
+                            collapsed: sidebarCollapsed,
+                            searchText: $searchText, searchFocused: $searchFocused,
+                            onSelect: openFromSidebar, onNewPage: createPage,
+                            onSearch: startSearch,
+                            onSubmitSearch: { copyFirstRequest += 1 },
+                            onOpenFirstResult: { openFirstRequest += 1 })
+                Divider()
+            }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The page under the results takes no clicks or shortcuts
@@ -73,8 +78,20 @@ struct ContentView: View {
                 .keyboardShortcut("s", modifiers: [.command, .control])
             }
         }
+        // "Keep the window on top" setting (SPEC 4.5).
+        .background(WindowLevelSetter(floating: alwaysOnTop))
         .onAppear {
-            if editor == nil, let first = store.pages.first { open(first.fileName) }
+            // The page that was open last, else the first one (SPEC 4.2).
+            guard editor == nil else { return }
+            if store.pages.contains(where: { $0.fileName == lastPage }) {
+                open(lastPage)
+            } else if let first = store.pages.first {
+                open(first.fileName)
+            }
+        }
+        .onChange(of: editor?.fileName) {
+            // Also follows renames, so the renamed page opens next time.
+            if let name = editor?.fileName { lastPage = name }
         }
         .onChange(of: store.pages) {
             // The open file was deleted or renamed by another app.
@@ -158,10 +175,19 @@ struct ContentView: View {
         }
     }
 
+    /// Collapsed with the "Hide completely" setting: no sidebar at all.
+    private var sidebarHidden: Bool {
+        sidebarCollapsed && collapsedMode == .hidden
+    }
+
     /// When the sidebar is collapsed, the sidebar button no longer fits next
     /// to the window buttons and sits at the start of the page header, so the
-    /// header content moves right to make room for it.
-    private var headerInset: CGFloat { sidebarCollapsed ? 48 : 0 }
+    /// header content moves right to make room for it. With the sidebar
+    /// hidden, the window buttons are in the page header too (SPEC 4).
+    private var headerInset: CGFloat {
+        guard sidebarCollapsed else { return 0 }
+        return sidebarHidden ? 136 : 48
+    }
 
     /// Pages always open in View mode (SPEC 4.2). Unsaved edits of the
     /// previous page are written first (SPEC 4.4).

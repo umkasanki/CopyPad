@@ -12,8 +12,8 @@ struct ViewModeView: View {
     /// the feedback of a newer copy.
     @State private var copyCount = 0
 
-    /// Text size; becomes a setting in Milestone 6 (SPEC 4.5).
-    static let fontSize: CGFloat = 14
+    /// Text size setting (SPEC 4.5).
+    @AppStorage(SettingsKey.textSize) private var textSize = TextSize.standard
 
     var body: some View {
         ScrollView {
@@ -32,8 +32,8 @@ struct ViewModeView: View {
     private func blockView(_ block: Block, index: Int) -> some View {
         switch block {
         case .heading(let level, let pieces):
-            Text(Self.headingText(pieces, level: level))
-                .font(Self.headingFont(level: level))
+            Text(Self.headingText(pieces, level: level, textSize: textSize))
+                .font(Self.headingFont(level: level, textSize: textSize))
                 .padding(.top, 8)
         case .paragraph(let lines):
             VStack(alignment: .leading, spacing: 4) {
@@ -48,24 +48,28 @@ struct ViewModeView: View {
         }
     }
 
-    private static func headingFont(level: Int, design: Font.Design = .default) -> Font {
+    /// Headings grow with the text size; at the default 14 points they are
+    /// 22, 17 and 15 points, the system's title sizes.
+    private static func headingFont(level: Int, textSize: Double,
+                                    design: Font.Design = .default) -> Font {
         switch level {
-        case 1: .system(.title, design: design).bold()
-        case 2: .system(.title2, design: design).bold()
-        default: .system(.title3, design: design).weight(.semibold)
+        case 1: .system(size: textSize + 8, weight: .bold, design: design)
+        case 2: .system(size: textSize + 3, weight: .bold, design: design)
+        default: .system(size: textSize + 1, weight: .semibold, design: design)
         }
     }
 
     /// Heading text; inline code is shown in monospace of the same size,
     /// without backticks.
-    private static func headingText(_ pieces: [Inline], level: Int) -> AttributedString {
+    private static func headingText(_ pieces: [Inline], level: Int,
+                                    textSize: Double) -> AttributedString {
         pieces.reduce(into: AttributedString()) { result, piece in
             switch piece {
             case .text(let text):
                 result += AttributedString(text)
             case .code(let text):
                 var code = AttributedString(text)
-                code.font = headingFont(level: level, design: .monospaced)
+                code.font = headingFont(level: level, textSize: textSize, design: .monospaced)
                 result += code
             }
         }
@@ -104,6 +108,8 @@ private struct CodeBlockView: View {
     let index: Int
     let copied: CopyTarget?
     let onCopy: (String, CopyTarget) -> Void
+
+    @AppStorage(SettingsKey.textSize) private var textSize = TextSize.standard
 
     var body: some View {
         Group {
@@ -154,7 +160,7 @@ private struct CodeBlockView: View {
                     }
                 case .comment(let text):
                     Text(text)
-                        .font(.system(size: ViewModeView.fontSize, design: .monospaced))
+                        .font(.system(size: textSize, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .padding(.leading, 16) // lines up with the command text
                         .padding(.trailing, CommandRowView.trailingRoom)
@@ -176,7 +182,7 @@ private struct CodeBlockView: View {
         } label: {
             // An invisible row-sized line gives the button a row's height.
             Text(" ")
-                .font(.system(size: ViewModeView.fontSize, design: .monospaced))
+                .font(.system(size: textSize, design: .monospaced))
                 .padding(.vertical, 7)
                 .hidden()
                 .frame(minWidth: 44)
@@ -211,6 +217,7 @@ struct CommandRowView: View {
     let onCopy: () -> Void
 
     @State private var hovering = false
+    @AppStorage(SettingsKey.textSize) private var textSize = TextSize.standard
 
     var body: some View {
         Button(action: onCopy) {
@@ -226,7 +233,7 @@ struct CommandRowView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .font(.system(size: ViewModeView.fontSize, design: .monospaced))
+            .font(.system(size: textSize, design: .monospaced))
             .padding(.leading, 12)
             // Room for "Copied" at the right end, so it never covers the text.
             .padding(.trailing, Self.trailingRoom)
@@ -278,9 +285,11 @@ private struct InlineTextView: View {
     let copied: Int?
     let onCopy: (Int, String) -> Void
 
+    @AppStorage(SettingsKey.textSize) private var textSize = TextSize.standard
+
     var body: some View {
         Text(attributed)
-            .font(.system(size: ViewModeView.fontSize))
+            .font(.system(size: textSize))
             .foregroundStyle(.secondary)
             .tint(.primary)
             .fixedSize(horizontal: false, vertical: true)
@@ -301,7 +310,7 @@ private struct InlineTextView: View {
             case .code(let text):
                 // Thin spaces give the chip a little room inside its background.
                 var chip = AttributedString("\u{2009}\(text)\u{2009}")
-                chip.font = .system(size: ViewModeView.fontSize - 1, design: .monospaced)
+                chip.font = .system(size: textSize - 1, design: .monospaced)
                 chip.backgroundColor = copied == index ? .primary.opacity(0.25) : .primary.opacity(0.1)
                 chip.link = URL(string: "copypad-copy://\(index)")
                 result += chip

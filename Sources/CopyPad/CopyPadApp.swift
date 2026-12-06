@@ -5,30 +5,66 @@ import SwiftUI
 @main
 struct CopyPadApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    /// The notes folder. Nil when it cannot be opened or created.
-    @State private var store = try? NotesStore(folder: Self.notesFolder)
+    @AppStorage(SettingsKey.textSize) private var textSize = TextSize.standard
 
-    /// `~/Documents/CopyPad`, unless the `notesFolder` setting says
-    /// otherwise. Settings (Milestone 6) will write it; until then it can be
-    /// passed at launch: `open CopyPad.app --args -notesFolder /some/path`.
+    /// `~/Documents/CopyPad`, unless the Notes folder setting says
+    /// otherwise. It can also be passed at launch, for a test folder:
+    /// `open CopyPad.app --args -notesFolder /some/path`.
     static var notesFolder: URL {
-        UserDefaults.standard.string(forKey: "notesFolder")
-            .map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? NotesStore.defaultFolder
+        guard let path = UserDefaults.standard.string(forKey: SettingsKey.notesFolder),
+              !path.isEmpty else { return NotesStore.defaultFolder }
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     var body: some Scene {
-        // A single main window (SPEC section 4: no extra windows in v1).
+        // The main window, and the Settings window (SPEC 4.5).
         Window("CopyPad", id: "main") {
-            if let store {
-                ContentView(store: store)
-            } else {
-                FolderErrorView(folder: Self.notesFolder)
-            }
+            RootView()
         }
         // No visible title bar: the sidebar and the page draw their own header
         // strips up to the top edge, with the window buttons on the sidebar's.
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            // Text size in the View menu; keyboard extras for the setting.
+            CommandGroup(after: .sidebar) {
+                Button("Bigger Text") { textSize = TextSize.clamped(textSize + 1) }
+                    .keyboardShortcut("+", modifiers: .command)
+                    .disabled(textSize >= TextSize.range.upperBound)
+                Button("Smaller Text") { textSize = TextSize.clamped(textSize - 1) }
+                    .keyboardShortcut("-", modifiers: .command)
+                    .disabled(textSize <= TextSize.range.lowerBound)
+                Button("Default Text Size") { textSize = TextSize.standard }
+                    .keyboardShortcut("0", modifiers: .command)
+                Divider()
+            }
+        }
+
+        Settings {
+            SettingsView()
+        }
+    }
+}
+
+/// Opens the notes folder, and opens it again when the setting changes.
+private struct RootView: View {
+    @AppStorage(SettingsKey.notesFolder) private var notesFolder = ""
+    /// Nil when the folder cannot be opened or created.
+    @State private var store = try? NotesStore(folder: CopyPadApp.notesFolder)
+
+    var body: some View {
+        Group {
+            if let store {
+                ContentView(store: store)
+                    .id(store.folder) // a fresh window state for a new folder
+            } else {
+                FolderErrorView(folder: CopyPadApp.notesFolder)
+            }
+        }
+        .onChange(of: notesFolder) {
+            // Write the open page to the old folder before leaving it.
+            AppDelegate.openEditor?.save()
+            store = try? NotesStore(folder: CopyPadApp.notesFolder)
+        }
     }
 }
 

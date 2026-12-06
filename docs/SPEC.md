@@ -131,7 +131,7 @@ code block are shown as comment-only rows and are not copyable.
 
 ## 4. User interface
 
-Single window, no menu bar extra in v1.
+One main window plus the standard Settings window; no menu bar extra in v1.
 
 ```
 ┌───────────────┬─────────────────────────────────────────────┐
@@ -215,6 +215,8 @@ header starts after them.
 - A single large **Edit** toggle button (also ⌘E): lit (filled with the
   accent colour) in Edit mode, an outlined capsule in View mode. Pages always
   open in View mode, except a newly created page, which opens in Edit.
+- On launch the app reopens the page that was open last (following a
+  rename); if that file is gone, the first page.
 
 ### 4.3 View mode
 
@@ -223,7 +225,9 @@ header starts after them.
   appears at its right end for about one second, without changing the row's
   size. Optional subtle sound (off by default).
 - Comments dimmed and right of the command; truncated with a tooltip if long.
-- Text size follows a setting (default 14 pt), adjustable with ⌘+ / ⌘−.
+- Text size follows a setting (default 14 pt), adjustable with ⌘+ / ⌘−
+  and ⌘0 (View menu). It applies to page text, commands and the Edit mode
+  editor; headings grow with it.
 
 ### 4.4 Edit mode
 
@@ -238,10 +242,19 @@ header starts after them.
 
 ### 4.5 Settings
 
-- Notes folder (choose with an open panel).
-- Collapsed sidebar: show icons (default) or hide completely (4.1).
-- Text size.
-- Copy sound on/off.
+Opened from the menu (CopyPad → Settings…, ⌘,), a rare action. Laid out
+like System Settings: sections Notes, Appearance and Behaviour; each row
+has a title and a short note. Every control is a button,
+switch or segmented control: one click, no dragging. Changes apply at
+once; a sample command under the text size shows the current size.
+
+- Notes folder: the current path, **Choose…** (an open panel) and **Show in
+  Finder**. Changing it saves the open page and opens the new folder.
+- Collapsed sidebar: show icons (default) or hide completely (4.1), a
+  segmented control.
+- Text size: large **−** and **+** buttons around the current size, one
+  point per click from 10 to 24 pt, and **Default** (14 pt).
+- Copy sound on/off (off by default): the quiet system sound "Tink".
 - Window stays on top on/off (handy next to a terminal). Implemented with
   `NSWindow.level`, because SwiftUI's `windowLevel` needs macOS 15.
 
