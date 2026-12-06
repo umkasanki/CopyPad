@@ -15,6 +15,8 @@ enum SettingsKey {
     static let alwaysOnTop = "alwaysOnTop"
     /// File name of the page that was open last (SPEC 4.2).
     static let lastPage = "lastPage"
+    /// Page order and pins, per notes folder (`PageArrangementStorage`).
+    static let pageArrangement = "pageArrangement"
 }
 
 /// What collapsing the sidebar does (SPEC 4.1).

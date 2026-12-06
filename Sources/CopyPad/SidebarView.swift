@@ -35,14 +35,29 @@ struct SidebarView: View {
                 }
             }
             .padding([.horizontal, .top], 8)
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(store.pages) { page in
+            // A native List for its drag and drop (SPEC 4.1): while a page is
+            // dragged, the rows make room and a line shows where it will land.
+            List {
+                ForEach(store.pages) { page in
+                    VStack(spacing: 4) {
                         row(for: page)
+                        // A thin line under the last pinned page.
+                        if page.id == lastPinned {
+                            Divider().padding(.bottom, 2)
+                        }
                     }
+                    .listRowInsets(EdgeInsets(top: 1, leading: 0, bottom: 1, trailing: 0))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
-                .padding(8)
+                .onMove { from, to in
+                    guard let index = from.first else { return }
+                    store.move(store.pages[index].fileName, toOffset: to)
+                }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .padding(.vertical, 7)
             Divider()
             newPageButton
                 .padding(8)
@@ -54,37 +69,74 @@ struct SidebarView: View {
         .background(collapsed ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.background.secondary))
     }
 
+    /// The last pinned page, if any page is pinned and some are not.
+    private var lastPinned: String? {
+        guard let index = store.pages.lastIndex(where: { store.isPinned($0.fileName) }),
+              index < store.pages.count - 1 else { return nil }
+        return store.pages[index].fileName
+    }
+
     private func row(for page: PageInfo) -> some View {
         let isSelected = page.fileName == selection
-        return Button {
-            onSelect(page.fileName)
-        } label: {
-            HStack(spacing: 10) {
-                PageIconView(title: page.title, icon: IconLibrary.bundled.icon(for: page),
-                             size: PageIconView.size(for: .body),
-                             plain: true)
-                if !collapsed {
-                    Text(page.title)
-                        .font(.body)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
+        let isPinned = store.isPinned(page.fileName)
+        // Not a Button: in a List a button takes the mouse-down and the row
+        // can no longer be dragged. A tap gesture fires on a click without
+        // movement and leaves drags to the List.
+        return HStack(spacing: 10) {
+            PageIconView(title: page.title, icon: IconLibrary.bundled.icon(for: page),
+                         size: PageIconView.size(for: .body),
+                         plain: true)
+            if !collapsed {
+                Text(page.title)
+                    .font(.body)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+                if isPinned {
+                    Image(systemName: "lock.fill")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Pinned")
                 }
             }
-            .padding(.horizontal, collapsed ? 0 : 10)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .contentShape(Rectangle()) // the whole row is clickable
-            // Collapsed, only the icon is shown, without the highlight plate.
-            // One step lighter than the sidebar, as the sidebar is one step
-            // lighter than the page: a neutral tint, not the accent colour.
-            .background(isSelected && !collapsed ? Color.primary.opacity(0.05) : .clear,
-                        in: RoundedRectangle(cornerRadius: 8))
         }
-        .buttonStyle(.plain)
+        // Collapsed there is no room beside the icon: a small lock on
+        // its corner.
+        .overlay(alignment: .bottomTrailing) {
+            if collapsed && isPinned {
+                Image(systemName: "lock.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .offset(x: -14, y: -4)
+                    .accessibilityLabel("Pinned")
+            }
+        }
+        .padding(.horizontal, collapsed ? 0 : 10)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .contentShape(Rectangle()) // the whole row is clickable
+        // Collapsed, only the icon is shown, without the highlight plate.
+        // One step lighter than the sidebar, as the sidebar is one step
+        // lighter than the page: a neutral tint, not the accent colour.
+        .background(isSelected && !collapsed ? Color.primary.opacity(0.05) : .clear,
+                    in: RoundedRectangle(cornerRadius: 8))
+        .onTapGesture { onSelect(page.fileName) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onSelect(page.fileName) }
         .help(page.title) // tooltip: an extra, the title is not hover-only when expanded
-        // The one right-click action (SPEC 2): a rare file operation, kept
-        // away from the single clicks used every day.
+        // Rare page operations on right-click (SPEC 2), kept away from the
+        // single clicks used every day.
         .contextMenu {
+            if isPinned {
+                Button("Unpin", systemImage: "lock.open") {
+                    store.setPinned(page.fileName, false)
+                }
+            } else {
+                Button("Pin to Top", systemImage: "lock") {
+                    store.setPinned(page.fileName, true)
+                }
+            }
+            Divider()
             Button("Move to Trash…", systemImage: "trash", role: .destructive) {
                 onDelete(page.fileName)
             }

@@ -26,9 +26,10 @@ with a plain left click:
   to do something.
 - Click targets are large: a whole command row is clickable, not a small icon.
 - Keyboard shortcuts exist as extras, never as the only way.
-- One exception: deleting a page, a rare file operation, lives in the
-  sidebar context menu (right-click). Everything used day to day (copying,
-  switching mode, creating a page, searching) works with a single left click.
+- Exceptions, all for rare sidebar housekeeping: deleting and pinning a
+  page live in the sidebar context menu (right-click), and the page order is
+  changed by dragging. Everything used day to day (copying, switching mode,
+  opening or creating a page, searching) works with a single left click.
 - Clear visual feedback after every copy.
 
 ## 3. Data model: plain Markdown files
@@ -173,8 +174,22 @@ header starts after them.
 
 ### 4.1 Sidebar
 
-- List of pages: icon, then title (rules in 3.0), sorted alphabetically by
-  title; pages with the same title are ordered by file name.
+- List of pages: icon, then title (rules in 3.0), in an order set by hand.
+  On first launch the pages are sorted alphabetically by title (same title:
+  by file name); a page the app has not seen before, a new one included,
+  joins at the bottom.
+- **Reorder** by dragging a page to a new place (see the exception in
+  section 2). It is the system list drag: the other rows make room and a
+  line shows where the page will land. A click without moving the pointer
+  still opens the page.
+- **Pin to Top / Unpin** is in the page's context menu. Pinned pages stay
+  above the others, show a lock after the title (a small lock on the icon
+  when the sidebar is collapsed) and are set apart by a thin line. A page
+  dropped among the pinned pages is pinned, one dropped among the others is
+  unpinned; dropped on the border between the two it keeps its state.
+- Order and pins are kept in the app's settings, per notes folder, not in
+  the Markdown files. A new title keeps the page's place and pin; a file
+  renamed by another app counts as a new page.
 - The sidebar can be collapsed and expanded with a large, always visible
   toggle button in the window toolbar (single left click; also ⌃⌘S). Dragging
   the divider is never required. Collapsed, it becomes a narrow column of
@@ -313,6 +328,7 @@ once; a sample command under the text size shows the current size.
 | Component | Responsibility |
 |---|---|
 | `NotesStore` | Lists `.md` files in the folder, reads/writes them, renames a file when its title changes, watches the folder for external changes (FSEvents or a `DispatchSource` on the directory, so atomic saves by other editors are caught) |
+| `PageArrangement` | Pure value: page order and pins; adds new pages at the bottom, moves a page to a new place, follows renames. Covered by unit tests |
 | `FrontMatter` | Pure functions: split a file into front matter and body, read `title`/`icon`, write them back keeping unknown lines; slugify titles. Covered by unit tests |
 | `SVGPath` | Reads SVG path data into lines and curves (arcs become curves). Covered by unit tests |
 | `IconLibrary` | Loads the bundled Simple Icons, matches a title or file name to a slug, searches for the picker. Covered by unit tests |

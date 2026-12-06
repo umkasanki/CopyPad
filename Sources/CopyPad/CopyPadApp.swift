@@ -47,9 +47,17 @@ struct CopyPadApp: App {
 
 /// Opens the notes folder, and opens it again when the setting changes.
 private struct RootView: View {
+    /// The notes folder, with its page order and pins kept in the settings.
+    static func openStore() throws -> NotesStore {
+        let folder = CopyPadApp.notesFolder
+        return try NotesStore(folder: folder,
+                              arrangementStorage: .userDefaults(key: SettingsKey.pageArrangement,
+                                                                folder: folder))
+    }
+
     @AppStorage(SettingsKey.notesFolder) private var notesFolder = ""
     /// Nil when the folder cannot be opened or created.
-    @State private var store = try? NotesStore(folder: CopyPadApp.notesFolder)
+    @State private var store = try? RootView.openStore()
 
     var body: some View {
         Group {
@@ -63,7 +71,7 @@ private struct RootView: View {
         .onChange(of: notesFolder) {
             // Write the open page to the old folder before leaving it.
             AppDelegate.openEditor?.save()
-            store = try? NotesStore(folder: CopyPadApp.notesFolder)
+            store = try? RootView.openStore()
         }
     }
 }

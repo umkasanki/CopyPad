@@ -7,22 +7,31 @@ import Observation
 @Observable
 public final class NotesStore {
     public let folder: URL
-    /// All pages, sorted by title, then by file name.
+    /// All pages in sidebar order (SPEC 4.1): pinned first, then the
+    /// others as arranged by hand. Pages it sees for the first time go to
+    /// the bottom, by title.
     public private(set) var pages: [PageInfo] = []
+    /// Order and pins of the pages, kept by `arrangementStorage`.
+    public private(set) var arrangement: PageArrangement
     /// Goes up by one after every change on disk, the app's own saves
     /// included. An open editor watches it to re-check its file.
     public private(set) var diskRevision = 0
 
     @ObservationIgnored private var watcher: FolderWatcher?
+    @ObservationIgnored private let arrangementStorage: PageArrangementStorage
 
     /// `~/Documents/CopyPad` (SPEC 3).
     public static var defaultFolder: URL {
         URL.documentsDirectory.appending(path: "CopyPad", directoryHint: .isDirectory)
     }
 
-    /// Opens the folder, creating it if it does not exist yet.
-    public init(folder: URL = NotesStore.defaultFolder, watch: Bool = true) throws {
+    /// Opens the folder, creating it if it does not exist yet. Without a
+    /// stored arrangement the pages start in alphabetical order.
+    public init(folder: URL = NotesStore.defaultFolder, watch: Bool = true,
+                arrangementStorage: PageArrangementStorage = .none) throws {
         self.folder = folder
+        self.arrangementStorage = arrangementStorage
+        arrangement = arrangementStorage.load() ?? PageArrangement()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         reload()
         if watch {
@@ -37,7 +46,7 @@ public final class NotesStore {
     public func reload() {
         let urls = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.isRegularFileKey])) ?? []
-        pages = urls
+        let found = urls
             // Regular files only: a folder named `archive.md` is not a page.
             .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
             .map(\.lastPathComponent)
@@ -54,6 +63,33 @@ public final class NotesStore {
                     ? $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending
                     : order == .orderedAscending
             }
+        // New pages join at the bottom; alphabetical among themselves.
+        if arrangement.add(found.map(\.fileName)) {
+            arrangementStorage.save(arrangement)
+        }
+        pages = arrangement.arrange(found)
+    }
+
+    public func isPinned(_ fileName: String) -> Bool {
+        arrangement.isPinned(fileName)
+    }
+
+    /// Pins a page to the top of the list, or unpins it.
+    public func setPinned(_ fileName: String, _ isPinned: Bool) {
+        arrangement.setPinned(fileName, isPinned)
+        arrangementChanged()
+    }
+
+    /// Drag and drop in the sidebar: moves the page to `offset`, a gap
+    /// between pages counted before the move (see `PageArrangement.move`).
+    public func move(_ fileName: String, toOffset offset: Int) {
+        arrangement.move(fileName, toOffset: offset, in: pages.map(\.fileName))
+        arrangementChanged()
+    }
+
+    private func arrangementChanged() {
+        arrangementStorage.save(arrangement)
+        pages = arrangement.arrange(pages)
     }
 
     public func read(_ fileName: String) throws -> PageDocument {
@@ -81,6 +117,11 @@ public final class NotesStore {
             if renamed { _ = try? rename(target, to: fileName) }
             throw error
         }
+        if renamed {
+            // A new title keeps the page's place and pin.
+            arrangement.rename(fileName, to: target)
+            arrangementStorage.save(arrangement)
+        }
         reload()
         return target
     }
@@ -103,6 +144,8 @@ public final class NotesStore {
                       }) throws {
         defer { reload() }
         try remove(url(of: fileName))
+        arrangement.remove(fileName)
+        arrangementStorage.save(arrangement)
     }
 
     private var existingNames: Set<String> {

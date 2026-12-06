@@ -10,8 +10,9 @@ Read `docs/SPEC.md` first; it is the source of truth for features and scope.
 - The user works with a head tracker and dwell clicking. Every everyday UI
   action must be reachable with a single left click: no double-click,
   right-click, drag or hover-only controls for core actions. Keep click
-  targets large. The only exception: deleting a page lives in the sidebar
-  context menu (SPEC section 2).
+  targets large. Exceptions, all rare sidebar housekeeping: deleting and
+  pinning a page live in the sidebar context menu, and pages are reordered
+  by dragging (SPEC section 2).
 - No third-party dependencies without asking first. Already approved: the
   bundled Simple Icons set (CC0 data, no code).
 - Keep `CommandParser` free of UI code and covered by unit tests.
