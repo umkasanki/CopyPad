@@ -27,7 +27,10 @@ struct PlainTextEditor: NSViewRepresentable {
         textView.isAutomaticTextCompletionEnabled = false
 
         textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        textView.textContainerInset = NSSize(width: 12, height: 12)
+        // Same spacing as View mode, so the text does not jump when the
+        // mode changes. The line padding is removed so the inset is exact.
+        textView.textContainer?.lineFragmentPadding = 0
+        textView.textContainerInset = NSSize(width: ContentView.pagePadding, height: 16)
         textView.drawsBackground = false
         scrollView.drawsBackground = false
 

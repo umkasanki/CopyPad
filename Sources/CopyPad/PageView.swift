@@ -46,7 +46,8 @@ struct PageView: View {
                     .font(.system(size: 14, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
+                    .padding(.horizontal, ContentView.pagePadding)
+                    .padding(.vertical, 16)
             }
         }
     }
@@ -67,7 +68,7 @@ private struct ConflictBar: View {
                 .buttonStyle(.borderedProminent)
         }
         .controlSize(.large)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, ContentView.pagePadding)
         .padding(.vertical, 8)
         .background(.yellow.opacity(0.12))
     }
@@ -81,7 +82,7 @@ private struct ErrorBar: View {
         Label("Could not save: \(message)", systemImage: "xmark.octagon.fill")
             .foregroundStyle(.red)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, ContentView.pagePadding)
             .padding(.vertical, 8)
             .background(.red.opacity(0.12))
     }

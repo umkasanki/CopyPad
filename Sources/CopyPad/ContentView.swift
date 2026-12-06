@@ -16,6 +16,9 @@ struct ContentView: View {
     /// Height of the header strips; matches the window's toolbar area, so the
     /// window buttons and the sidebar button sit centred in the sidebar's strip.
     static let headerHeight: CGFloat = 52
+    /// Horizontal space between the page's edges and its content: header,
+    /// bars and text all start at the same distance from the edge.
+    static let pagePadding: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 0) {
@@ -67,7 +70,7 @@ struct ContentView: View {
                     Text("CopyPad").font(.headline)
                     Spacer()
                 }
-                .padding(.leading, 16 + headerInset)
+                .padding(.leading, Self.pagePadding + headerInset)
                 .frame(height: Self.headerHeight)
                 Divider()
                 ContentUnavailableView {

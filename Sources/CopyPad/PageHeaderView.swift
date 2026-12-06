@@ -38,7 +38,7 @@ struct PageHeaderView: View {
             .help(mode == .edit ? "Stop editing (⌘E)" : "Edit this page (⌘E)")
             .accessibilityAddTraits(mode == .edit ? .isSelected : [])
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, ContentView.pagePadding)
         .frame(height: ContentView.headerHeight)
         .onAppear {
             if focusTitle { titleFocused = true }
