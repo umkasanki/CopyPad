@@ -51,7 +51,7 @@ ctx.drawLinearGradient(gradient([CGColor(gray: 1, alpha: 0.15), CGColor(gray: 1,
 ctx.restoreGState()
 
 // Note sheet: white with a faint warm gradient and a soft shadow.
-let sheetRect = CGRect(x: 48, y: 36, width: 104, height: 128)
+let sheetRect = CGRect(x: 48, y: 39, width: 104, height: 122)
 let sheet = CGPath(roundedRect: sheetRect, cornerWidth: 16, cornerHeight: 16, transform: nil)
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: 5), blur: 9, color: rgb(0x46180D, 0.40))
@@ -86,8 +86,8 @@ let ink = rgb(0xB4472E)
 stroke([CGPoint(x: 68, y: 66), CGPoint(x: 92, y: 86), CGPoint(x: 68, y: 106)], width: 12, color: ink)
 stroke([CGPoint(x: 102, y: 106), CGPoint(x: 132, y: 106)], width: 12, color: ink)
 // Two faint lines of notes below the prompt.
-stroke([CGPoint(x: 68, y: 128), CGPoint(x: 132, y: 128)], width: 6, color: rgb(0xB4472E, 0.28))
-stroke([CGPoint(x: 68, y: 144), CGPoint(x: 112, y: 144)], width: 6, color: rgb(0xB4472E, 0.28))
+stroke([CGPoint(x: 68, y: 126), CGPoint(x: 132, y: 126)], width: 6, color: rgb(0xB4472E, 0.28))
+stroke([CGPoint(x: 68, y: 141), CGPoint(x: 112, y: 141)], width: 6, color: rgb(0xB4472E, 0.28))
 
 let image = ctx.makeImage()!
 let rep = NSBitmapImageRep(cgImage: image)
