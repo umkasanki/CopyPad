@@ -96,6 +96,14 @@ struct ContentView: View {
         .onAppear {
             // The page that was open last, else the first one (SPEC 4.2).
             guard editor == nil else { return }
+            // The window was closed with edits that could not be saved:
+            // show that page again, with its conflict bar.
+            if let unsaved = AppDelegate.unsavedEditor,
+               unsaved.store.folder.standardizedFileURL == store.folder.standardizedFileURL {
+                AppDelegate.unsavedEditor = nil
+                editor = unsaved
+                return
+            }
             if store.pages.contains(where: { $0.fileName == lastPage }) {
                 open(lastPage)
             } else if let first = store.pages.first {
@@ -106,19 +114,7 @@ struct ContentView: View {
             // Also follows renames, so the renamed page opens next time.
             if let name = editor?.fileName { lastPage = name }
         }
-        .onChange(of: store.pages) {
-            // The open file was deleted or renamed by another app.
-            guard let editor,
-                  !store.pages.contains(where: { $0.fileName == editor.fileName }) else { return }
-            if editor.isDirty {
-                // Unsaved edits: keep the page and write them back under its
-                // name rather than lose them.
-                editor.save()
-                return
-            }
-            self.editor = nil
-            if let first = store.pages.first { open(first.fileName) }
-        }
+        .onChange(of: store.pages) { checkOpenPageStillExists() }
         // Autosave also runs when switching mode (SPEC 4.4).
         .onChange(of: mode) { editor?.save() }
         // The results cover the page: write its edits first. If they cannot
@@ -211,18 +207,44 @@ struct ContentView: View {
         mode = .view
     }
 
-    /// Moves a page to the Trash (SPEC 4.1). The open page is closed first
-    /// without saving: its edits go to the Trash with it, and a save would
-    /// otherwise write the file back.
+    /// The open file disappeared: deleted or renamed by another app. Some
+    /// editors save by moving the file away and writing a new one, so it is
+    /// checked again a moment later before anything is done.
+    private func checkOpenPageStillExists() {
+        guard let editor, !store.pages.contains(where: { $0.fileName == editor.fileName })
+        else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            store.reload()
+            guard self.editor === editor,
+                  !store.pages.contains(where: { $0.fileName == editor.fileName }) else { return }
+            if editor.isDirty {
+                // Unsaved edits: keep the page and write them back under its
+                // name rather than lose them.
+                editor.save()
+                return
+            }
+            self.editor = nil
+            if let first = store.pages.first { open(first.fileName) }
+        }
+    }
+
+    /// Moves a page to the Trash (SPEC 4.1). The open page's edits go to the
+    /// Trash with it; it is closed only once the move worked, so a failed
+    /// move keeps the page and its edits.
     private func delete(_ fileName: String) {
-        let wasOpen = editor?.fileName == fileName
-        if wasOpen { editor = nil }
+        let openEditor = editor?.fileName == fileName ? editor : nil
         do {
             try store.trash(fileName)
         } catch {
             NSSound.beep()
+            return
         }
-        if wasOpen || editor == nil, let first = store.pages.first {
+        if let openEditor {
+            openEditor.close() // no late save may write the file back
+            editor = nil
+        }
+        if editor == nil, let first = store.pages.first {
             open(first.fileName)
         }
     }

@@ -61,14 +61,51 @@ struct PageEditorTests {
 
     @Test func newTitleRenamesFileAndReportsIt() throws {
         let editor = try editor(try store.createPage())
-        var renamed: String?
-        editor.onRename = { renamed = $0 }
         editor.title = "Docker"
         editor.body = "docker ps\n"
         editor.save()
         #expect(editor.fileName == "docker.md")
-        #expect(renamed == "docker.md")
         #expect(try contents("docker.md") == "---\ntitle: Docker\n---\n\ndocker ps\n")
+    }
+
+    @Test func openingAPageWithOddlyWrittenFrontMatterIsNotAnEdit() throws {
+        // Quoted, unspaced and empty values read back differently from how
+        // the app would write them; untouched, they must stay as they are.
+        let pages = [
+            "a.md": "---\ntitle: \"Docker\"\nicon: \"docker\"\n---\n\ndocker ps\n",
+            "b.md": "---\ntitle: 'Git'\n---\n\ngit status\n",
+            "c.md": "---\ntitle:Foo\n---\n\nfoo\n",
+            "d.md": "---\ntitle:\nauthor: me\n---\n\nbar\n",
+        ]
+        for (name, text) in pages {
+            try write(text, name)
+            let editor = try editor(name)
+            #expect(!editor.isDirty, "\(name) counts as edited")
+            #expect(editor.save())
+            #expect(editor.fileName == name)
+            #expect(try contents(name) == text)
+        }
+    }
+
+    @Test func changingOnlyTheBodyKeepsAQuotedTitleLine() throws {
+        try write("---\ntitle: \"Docker\"\n---\n\nold\n", "docker.md")
+        let editor = try editor("docker.md")
+        editor.body = "new\n"
+        editor.save()
+        #expect(try contents("docker.md") == "---\ntitle: \"Docker\"\n---\n\nnew\n")
+    }
+
+    @Test func aClosedPageIsNeverWrittenAgain() async throws {
+        try write("old\n", "gone.md")
+        let editor = try editor("gone.md")
+        editor.body = "typed just before Move to Trash\n"
+        try FileManager.default.removeItem(at: folder.appending(path: "gone.md"))
+        editor.close()
+        try await Task.sleep(for: .milliseconds(300)) // past the autosave delay
+        #expect(editor.save())
+        editor.body = "more\n"
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "gone.md").path))
     }
 
     @Test func displayTitleFallsBackToHeadingThenFileName() throws {

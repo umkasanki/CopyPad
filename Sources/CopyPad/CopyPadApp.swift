@@ -50,6 +50,12 @@ private struct RootView: View {
     /// The notes folder, with its page order and pins kept in the settings.
     static func openStore() throws -> NotesStore {
         let folder = CopyPadApp.notesFolder
+        // The window reopens with a page kept from when it closed: use that
+        // page's store, so both are one and the same.
+        if let kept = AppDelegate.unsavedEditor?.store,
+           kept.folder.standardizedFileURL == folder.standardizedFileURL {
+            return kept
+        }
         return try NotesStore(folder: folder,
                               arrangementStorage: .userDefaults(key: SettingsKey.pageArrangement,
                                                                 folder: folder))
@@ -68,9 +74,18 @@ private struct RootView: View {
                 FolderErrorView(folder: CopyPadApp.notesFolder)
             }
         }
-        .onChange(of: notesFolder) {
-            // Write the open page to the old folder before leaving it.
-            AppDelegate.openEditor?.save()
+        .onChange(of: notesFolder) { oldValue, _ in
+            // Picking the folder already open (for example the default one
+            // by hand) changes nothing: keep the store and the open page.
+            let folder = CopyPadApp.notesFolder.standardizedFileURL
+            guard folder != store?.folder.standardizedFileURL else { return }
+            // Write the open page to the old folder before leaving it. If
+            // its edits cannot be written, stay in the old folder.
+            if !AppDelegate.saveAll() {
+                NSSound.beep()
+                notesFolder = oldValue
+                return
+            }
             store = try? RootView.openStore()
         }
     }
@@ -95,6 +110,18 @@ private struct FolderErrorView: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The page on screen; set by `PageView`.
     @MainActor static weak var openEditor: PageEditor?
+    /// A page whose window closed while its edits could not be saved; the
+    /// window shows it again when it reopens.
+    @MainActor static var unsavedEditor: PageEditor?
+
+    /// Saves the open page and a page kept from a closed window. False when
+    /// either has edits that could not be written.
+    @MainActor static func saveAll() -> Bool {
+        let open = openEditor?.save() ?? true
+        let kept = unsavedEditor?.save() ?? true
+        if kept { unsavedEditor = nil }
+        return open && kept
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Read the 4.7 MB icon data off the main thread, so the first
@@ -103,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let editor = Self.openEditor, !editor.save() else { return .terminateNow }
+        guard !Self.saveAll() else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "Unsaved changes"
         alert.informativeText = "The open page has edits that could not be saved. "

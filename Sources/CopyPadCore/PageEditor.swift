@@ -33,10 +33,10 @@ public final class PageEditor {
     /// The last save error, cleared by the next successful save.
     public private(set) var lastError: String?
 
-    /// Called after a save renamed the file, with the new file name.
-    @ObservationIgnored public var onRename: ((String) -> Void)?
-
-    @ObservationIgnored private let store: NotesStore
+    /// The folder this page belongs to.
+    @ObservationIgnored public let store: NotesStore
+    /// Set by `close()`: the page is gone and must never be written again.
+    @ObservationIgnored private var isClosed = false
     @ObservationIgnored private let autosaveDelay: Duration
     /// The document as last read or written; keeps unknown front matter lines.
     @ObservationIgnored private var document: PageDocument
@@ -74,7 +74,7 @@ public final class PageEditor {
     @discardableResult
     public func save() -> Bool {
         autosaveTask?.cancel()
-        guard isDirty else { return true }
+        guard !isClosed, isDirty else { return true }
         guard !hasExternalChange else { return false }
         let newDocument = edited
         do {
@@ -82,15 +82,19 @@ public final class PageEditor {
             document = newDocument
             savedText = newDocument.text
             lastError = nil
-            if newName != fileName {
-                fileName = newName
-                onRename?(newName)
-            }
+            if newName != fileName { fileName = newName }
             return true
         } catch {
             lastError = error.localizedDescription
             return false
         }
+    }
+
+    /// The page was moved to the Trash: drop pending edits and never write
+    /// the file again, so no late save brings it back.
+    public func close() {
+        autosaveTask?.cancel()
+        isClosed = true
     }
 
     /// Call when files changed on disk. Our own saves are recognised by
@@ -119,11 +123,17 @@ public final class PageEditor {
         save()
     }
 
-    /// The document with the current title and body applied.
+    /// The document with the current title and body applied. A value that
+    /// was not changed keeps its line as written (`title: "Docker"` stays
+    /// quoted), so only opening a page never counts as an edit.
     private var edited: PageDocument {
         var result = document
-        result["title"] = title.isEmpty ? nil : title
-        result["icon"] = icon.isEmpty ? nil : icon
+        if title != (document["title"] ?? "") {
+            result["title"] = title.isEmpty ? nil : title
+        }
+        if icon != (document["icon"] ?? "") {
+            result["icon"] = icon.isEmpty ? nil : icon
+        }
         result.body = body
         return result
     }
@@ -139,7 +149,7 @@ public final class PageEditor {
     }
 
     private func contentChanged() {
-        guard !isLoading, !hasExternalChange else { return }
+        guard !isLoading, !hasExternalChange, !isClosed else { return }
         autosaveTask?.cancel()
         autosaveTask = Task { [weak self, autosaveDelay] in
             try? await Task.sleep(for: autosaveDelay)

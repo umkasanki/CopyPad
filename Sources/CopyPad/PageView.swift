@@ -31,6 +31,12 @@ struct PageView: View {
         .onAppear { AppDelegate.openEditor = editor }
         .onDisappear {
             if AppDelegate.openEditor === editor { AppDelegate.openEditor = nil }
+            // The window closed (or another page replaced this one, which
+            // saved it already). Write pending edits now: the editor may be
+            // freed before its autosave runs. Edits that cannot be written
+            // (a conflict) are kept for when the window comes back, and the
+            // app asks about them before quitting.
+            if !editor.save() { AppDelegate.unsavedEditor = editor }
         }
     }
 

@@ -19,6 +19,8 @@ public final class NotesStore {
 
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private let arrangementStorage: PageArrangementStorage
+    /// What the last reload read, per file name.
+    @ObservationIgnored private var cache: [String: CachedPage] = [:]
 
     /// `~/Documents/CopyPad` (SPEC 3).
     public static var defaultFolder: URL {
@@ -42,21 +44,36 @@ public final class NotesStore {
         }
     }
 
-    /// Re-reads the list of pages from disk.
+    /// Re-reads the list of pages from disk. Only files whose size or
+    /// modification date changed since the last look are read again.
     public func reload() {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
         let urls = (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: [.isRegularFileKey])) ?? []
-        let found = urls
-            // Regular files only: a folder named `archive.md` is not a page.
-            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
-            .map(\.lastPathComponent)
-            .filter { !$0.hasPrefix(".") && $0.lowercased().hasSuffix(".md") }
-            .map { name in
-                let document = (try? read(name)) ?? PageDocument(body: "")
-                return PageInfo(fileName: name,
-                                title: document.title(fileName: name),
-                                icon: document["icon"])
+            at: folder, includingPropertiesForKeys: Array(keys))) ?? []
+        var fresh: [String: CachedPage] = [:]
+        for url in urls {
+            let name = url.lastPathComponent
+            guard !name.hasPrefix("."), name.lowercased().hasSuffix(".md"),
+                  let values = try? url.resourceValues(forKeys: keys),
+                  // Regular files only: a folder named `archive.md` is not a page.
+                  values.isRegularFile == true else { continue }
+            let stamp = CachedPage.Stamp(modified: values.contentModificationDate,
+                                         size: values.fileSize)
+            if let cached = cache[name], cached.stamp == stamp {
+                fresh[name] = cached
+                continue
             }
+            let document = try? read(name)
+            fresh[name] = CachedPage(
+                // A failed read (for example an iCloud file not downloaded
+                // yet) is not trusted: no stamp, so the next reload tries again.
+                stamp: document == nil ? nil : stamp,
+                info: PageInfo(fileName: name, title: document?.title(fileName: name) ?? name,
+                               icon: document?["icon"]),
+                body: document?.body ?? "")
+        }
+        cache = fresh
+        let found = fresh.values.map(\.info)
             .sorted {
                 let order = $0.title.localizedStandardCompare($1.title)
                 return order == .orderedSame
@@ -67,7 +84,19 @@ public final class NotesStore {
         if arrangement.add(found.map(\.fileName)) {
             arrangementStorage.save(arrangement)
         }
-        pages = arrangement.arrange(found)
+        setPages(arrangement.arrange(found))
+    }
+
+    /// Every page with its body (the text without front matter), in sidebar
+    /// order, from what the last reload read. For the search index.
+    public var pageBodies: [(page: PageInfo, body: String)] {
+        pages.compactMap { page in cache[page.fileName].map { (page, $0.body) } }
+    }
+
+    /// Assigns only a real change: every assignment would redraw the
+    /// sidebar and everything else that reads `pages`.
+    private func setPages(_ new: [PageInfo]) {
+        if new != pages { pages = new }
     }
 
     public func isPinned(_ fileName: String) -> Bool {
@@ -89,7 +118,7 @@ public final class NotesStore {
 
     private func arrangementChanged() {
         arrangementStorage.save(arrangement)
-        pages = arrangement.arrange(pages)
+        setPages(arrangement.arrange(pages))
     }
 
     public func read(_ fileName: String) throws -> PageDocument {
@@ -131,6 +160,10 @@ public final class NotesStore {
     public func createPage() throws -> String {
         let name = FileNaming.fileName(forTitle: "", taken: existingNames)
         try "".write(to: url(of: name), atomically: true, encoding: .utf8)
+        // A page of the same name deleted outside the app may still have a
+        // place and a pin; the new page starts fresh, at the bottom.
+        arrangement.remove(name)
+        arrangementStorage.save(arrangement)
         reload()
         return name
     }
@@ -173,4 +206,18 @@ public final class NotesStore {
         }
         return true
     }
+}
+
+/// One page as read by `NotesStore.reload`, with the file's size and date
+/// to tell whether it must be read again.
+private struct CachedPage {
+    struct Stamp: Equatable {
+        let modified: Date?
+        let size: Int?
+    }
+
+    /// Nil when the read failed: never matches, so the file is read again.
+    let stamp: Stamp?
+    let info: PageInfo
+    let body: String
 }

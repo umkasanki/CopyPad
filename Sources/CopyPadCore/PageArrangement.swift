@@ -83,7 +83,10 @@ public struct PageArrangement: Codable, Equatable, Sendable {
     /// The page was renamed: it keeps its place and its pin.
     public mutating func rename(_ old: String, to new: String) {
         guard old != new else { return }
+        // A stale entry of the new name (a page deleted outside the app)
+        // must not lend its place or its pin to this page.
         order.removeAll { $0 == new }
+        pinned.remove(new)
         if let index = order.firstIndex(of: old) {
             order[index] = new
         } else {

@@ -49,6 +49,11 @@ struct PlainTextEditor: NSViewRepresentable {
         // reloaded from disk); otherwise typing would reset the cursor.
         if textView.string != text {
             textView.string = text
+            // The old undo steps point into the replaced text; undoing them
+            // would garble it. The text came from disk, so there is nothing
+            // to undo back to. (The body has its own undo manager, so the
+            // title field keeps its history.)
+            context.coordinator.undoManager.removeAllActions()
         }
     }
 
@@ -60,9 +65,15 @@ struct PlainTextEditor: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         private let text: Binding<String>
+        /// The body's own undo history, apart from the window's.
+        let undoManager = UndoManager()
 
         init(text: Binding<String>) {
             self.text = text
+        }
+
+        func undoManager(for view: NSTextView) -> UndoManager? {
+            undoManager
         }
 
         func textDidChange(_ notification: Notification) {

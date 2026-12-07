@@ -103,6 +103,14 @@ struct PageArrangementTests {
         #expect(arrangement.order == ["docker.md", "b.md"])
     }
 
+    @Test func renameDoesNotInheritAStalePin() {
+        // notes.md was pinned, then deleted in Finder; a new page takes the name.
+        var arrangement = PageArrangement(order: ["notes.md", "b.md", "untitled.md"], pinned: ["notes.md"])
+        arrangement.rename("untitled.md", to: "notes.md")
+        #expect(!arrangement.isPinned("notes.md"))
+        #expect(arrangement.order == ["b.md", "notes.md"])
+    }
+
     @Test func removeForgetsThePage() {
         var arrangement = PageArrangement(order: ["a.md", "b.md"], pinned: ["a.md"])
         arrangement.remove("a.md")

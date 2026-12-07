@@ -52,8 +52,10 @@ struct SearchResultsView: View {
         }
         .background(.background) // hides the page below
         .onAppear(perform: rebuild)
-        // Every change on disk, the page list included, bumps the revision.
+        // Files changed on disk, or the pages were reordered or pinned: the
+        // results follow the sidebar order.
         .onChange(of: store.diskRevision) { rebuild() }
+        .onChange(of: store.pages) { rebuild() }
         .onChange(of: copyFirstRequest) {
             if let group = groups.first, let command = group.commands.first {
                 copy(command, as: RowID(fileName: group.id, command: command.text))
@@ -117,12 +119,10 @@ struct SearchResultsView: View {
         }
     }
 
-    /// Reads every page again; cheap for a folder of notes, and only done
-    /// when files change, not on every keystroke.
+    /// Built from the pages the store already read, so no file is read
+    /// again; done when files change, not on every keystroke.
     private func rebuild() {
-        index = SearchIndex(pages: store.pages.compactMap { page in
-            (try? store.read(page.fileName)).map { (page, $0.body) }
-        })
+        index = SearchIndex(pages: store.pageBodies)
     }
 
     private func copy(_ command: Command, as id: RowID) {

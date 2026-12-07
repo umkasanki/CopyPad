@@ -20,6 +20,83 @@ struct NotesStoreTests {
         try String(contentsOf: folder.appending(path: name), encoding: .utf8)
     }
 
+    @Test func reloadPicksUpAnOutsideEditOfTheSameSize() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try write("---\ntitle: Aaa\n---\n", "page.md")
+        let store = try NotesStore(folder: folder, watch: false)
+        #expect(store.pages.map(\.title) == ["Aaa"])
+        try write("---\ntitle: Bbb\n---\n", "page.md")
+        // Same size: only the date tells the cache the file changed.
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(5)],
+                                              ofItemAtPath: folder.appending(path: "page.md").path)
+        store.reload()
+        #expect(store.pages.map(\.title) == ["Bbb"])
+        #expect(store.pageBodies.map(\.page.fileName) == ["page.md"])
+    }
+
+    @Test func watcherIgnoresChangesThatAreNotPages() async throws {
+        try FileManager.default.createDirectory(at: folder.appending(path: ".git"),
+                                                withIntermediateDirectories: true)
+        let store = try NotesStore(folder: folder)
+        try await Task.sleep(for: .milliseconds(300))
+        let start = store.diskRevision
+        try write("ref", ".git/index")
+        try write("x", "notes.txt")
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(store.diskRevision == start)
+        try write("git status\n", "git.md")
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(store.diskRevision > start)
+        #expect(store.pages.map(\.fileName) == ["git.md"])
+    }
+
+    @Test func watcherWorksForAFolderUnderPrivateTmp() async throws {
+        // FSEvents reports /private/tmp/...; the folder is given as /tmp/...
+        let tmp = URL(fileURLWithPath: "/tmp/CopyPadTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let store = try NotesStore(folder: tmp)
+        try await Task.sleep(for: .milliseconds(300))
+        let start = store.diskRevision
+        try "ls\n".write(to: tmp.appending(path: "shell.md"), atomically: true, encoding: .utf8)
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(store.diskRevision > start)
+    }
+
+    @Test func samePathIgnoresPrivateCaseAndTrailingSlash() {
+        #expect(FolderWatcher.samePath("/private/tmp/Notes/", "/tmp/notes"))
+        #expect(FolderWatcher.samePath("/private/var/folders/x", "/var/folders/x"))
+        #expect(!FolderWatcher.samePath("/tmp/notes/sub", "/tmp/notes"))
+    }
+
+    @Test func aFailedReadIsTriedAgain() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try write("---\ntitle: Locked\n---\n", "page.md")
+        let path = folder.appending(path: "page.md").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        let store = try NotesStore(folder: folder, watch: false)
+        #expect(store.pages.map(\.title) == ["page.md"]) // unreadable: file name
+        // Readable again; date and size are the same as before.
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+        store.reload()
+        #expect(store.pages.map(\.title) == ["Locked"])
+    }
+
+    @Test func newPageDoesNotTakeAStalePlaceOrPin() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try write("", "a.md")
+        let store = try NotesStore(folder: folder, watch: false)
+        let first = try store.createPage()
+        store.setPinned(first, true)
+        store.move(first, toOffset: 0)
+        // Deleted in Finder: its name keeps the place and the pin.
+        try FileManager.default.removeItem(at: folder.appending(path: first))
+        store.reload()
+        let again = try store.createPage()
+        #expect(again == first)
+        #expect(!store.isPinned(again))
+        #expect(store.pages.map(\.fileName) == ["a.md", again])
+    }
+
     @Test func trashRemovesThePageFromTheList() throws {
         let store = try NotesStore(folder: folder, watch: false)
         try write("docker ps\n", "docker.md")
