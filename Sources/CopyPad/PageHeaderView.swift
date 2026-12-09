@@ -33,9 +33,11 @@ struct PageHeaderView: View {
             Button {
                 mode = mode.toggled
             } label: {
-                Label("Edit", systemImage: "pencil")
+                // Icon only; "Edit" stays as the name VoiceOver reads.
+                Label("Edit", systemImage: "chevron.left.forwardslash.chevron.right")
+                    .labelStyle(.iconOnly)
             }
-            .buttonStyle(ToggleButtonStyle(isOn: mode == .edit))
+            .buttonStyle(ToggleButtonStyle(isOn: mode == .edit, minWidth: 48))
             .keyboardShortcut("e", modifiers: .command)
             .help(mode == .edit ? "Stop editing (⌘E)" : "Edit this page (⌘E)")
             .accessibilityAddTraits(mode == .edit ? .isSelected : [])

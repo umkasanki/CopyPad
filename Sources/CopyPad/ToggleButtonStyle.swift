@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A capsule button that stays lit while it is on: filled with the accent
-/// colour when on, an outlined capsule on the window background when off.
+/// The app's capsule button: outlined at rest, filled while the pointer is
+/// over it or while it is on. The fill is the text colour, so it is white
+/// with a dark label in dark mode (black with a white label in light mode).
 struct ToggleButtonStyle: ButtonStyle {
     let isOn: Bool
     /// Narrower for icon-only buttons; 34 points high in any case.
@@ -20,16 +21,22 @@ private struct StyledLabel: View {
     let minWidth: CGFloat
 
     @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
 
     var body: some View {
+        let filled = isEnabled && (isOn || hovering)
         configuration.label
             .font(.body.weight(.medium))
-            .foregroundStyle(isOn ? Color.white : Color.primary)
+            .foregroundStyle(filled ? Color(nsColor: .textBackgroundColor) : Color.primary)
             .padding(.horizontal, 16)
             .frame(minWidth: minWidth, minHeight: 34) // large dwell-click target
-            .background(Capsule().fill(isOn ? Color.accentColor : Color.clear))
-            .overlay(Capsule().strokeBorder(isOn ? Color.clear : Color.secondary.opacity(0.5)))
+            .background(Capsule().fill(filled ? Color.primary : Color.clear))
+            .overlay(Capsule().strokeBorder(filled ? Color.clear : Color.secondary.opacity(0.5)))
             .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            // A short fade, so the fill does not snap in and out.
+            .animation(.easeOut(duration: 0.25), value: filled)
+            .onHover { hovering = $0 }
     }
 }
+

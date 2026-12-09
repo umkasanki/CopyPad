@@ -227,8 +227,10 @@ header starts after them.
 - Page icon and title. In Edit mode the title is a large text field and the
   icon is a large button that opens the icon picker (4.6). In View mode both
   are shown as plain text and image.
-- A single large **Edit** toggle button (also ⌘E): lit (filled with the
-  accent colour) in Edit mode, an outlined capsule in View mode. Pages always
+- A single large **Edit** toggle button (also ⌘E), showing a `</>` code icon.
+  Like every capsule button in the app it is outlined at rest and filled with
+  the text colour (white with a dark label in dark mode) on hover; the Edit
+  button also stays filled while in Edit mode. Pages always
   open in View mode, except a newly created page, which opens in Edit.
 - On launch the app reopens the page that was open last (following a
   rename); if that file is gone, the first page.
